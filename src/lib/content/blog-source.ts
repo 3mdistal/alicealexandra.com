@@ -1,9 +1,5 @@
-import fs from 'node:fs/promises';
-import * as path from 'node:path';
 import { type EditableMarkdownDocument, isValidContentSlug } from '#lib/content/editable-source.ts';
 import { createContentSourceChecksum } from '#lib/content/editable-source.server.ts';
-
-const BLOG_CONTENT_PATH = path.join(process.cwd(), 'content', 'blog');
 
 const BLOG_FRONTMATTER_FIELDS = [
 	'title',
@@ -120,25 +116,4 @@ export function serializeBlogMarkdown(frontmatter: BlogFrontmatter, body: string
 
 export function createBlogSourceChecksum(source: string): string {
 	return createContentSourceChecksum(source);
-}
-
-export async function loadRawBlogMarkdownBySlug(slug: string): Promise<EditableBlogDocument | null> {
-	if (!isValidBlogSlug(slug)) {
-		return null;
-	}
-
-	try {
-		const filePath = path.join(BLOG_CONTENT_PATH, `${slug}.md`);
-		const rawSource = await fs.readFile(filePath, 'utf-8');
-		const { frontmatter, body } = parseBlogMarkdown(rawSource);
-
-		return {
-			frontmatter,
-			content: body,
-			rawSource,
-			checksum: createBlogSourceChecksum(rawSource)
-		};
-	} catch {
-		return null;
-	}
 }

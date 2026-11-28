@@ -1,4 +1,4 @@
-import { loadPostsMeta } from '#lib/content/blog.ts';
+import { loadPostsMeta } from '#lib/content/blog.server.ts';
 import { loadPublications } from '#lib/content/career.ts';
 import { loadBuilderSnapshot } from '#lib/content/builder.ts';
 

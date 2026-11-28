@@ -1,5 +1,6 @@
 import { renderBlogMarkdown } from '#lib/blog/render-markdown.ts';
-import { loadPostBySlug, loadPostsMeta, type BlogPost } from '#lib/content/blog.ts';
+import type { BlogPost } from '#lib/content/blog.ts';
+import { loadPostBySlug, loadPostsMeta } from '#lib/content/blog.server.ts';
 import { CANONICAL_ORIGIN } from '#lib/server/agent-readiness.ts';
 import { serializeRssFeed, type RssFeedItemInput } from '#lib/server/rss.ts';
 import type { RequestHandler } from './$types';

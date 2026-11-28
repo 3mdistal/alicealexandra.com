@@ -1,4 +1,4 @@
-import { loadPostsMeta } from '#lib/content/blog.ts';
+import { loadPostsMeta } from '#lib/content/blog.server.ts';
 import { loadPoemsMeta } from '#lib/content/poems.ts';
 import { loadPostcardsMeta } from '#lib/content/postcards.ts';
 import {
