@@ -1,4 +1,4 @@
-import { type EditableMarkdownDocument, isValidContentSlug } from '#lib/content/editable-source.ts';
+import { isValidContentSlug } from '#lib/content/editable-source.ts';
 import { createContentSourceChecksum } from '#lib/content/editable-source.server.ts';
 
 const BLOG_FRONTMATTER_FIELDS = [
@@ -28,8 +28,6 @@ export interface BlogFrontmatter {
 	coverImageCaption: string;
 	notionId: string;
 }
-
-export type EditableBlogDocument = EditableMarkdownDocument<BlogFrontmatter>;
 
 export function isValidBlogSlug(slug: string): boolean {
 	return isValidContentSlug(slug);
@@ -63,7 +61,8 @@ export function normalizeBlogFrontmatter(
 }
 
 export function parseBlogMarkdown(content: string): { frontmatter: BlogFrontmatter; body: string } {
-	const frontmatterRegex = /^---\n([\s\S]*?)\n---\n?/;
+	// CRLF too, so a Windows checkout of the content parses the way Vercel's does.
+	const frontmatterRegex = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/;
 	const match = content.match(frontmatterRegex);
 
 	if (!match || !match[1]) {

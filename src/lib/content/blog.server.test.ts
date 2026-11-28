@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Layer, Path, PlatformError } from 'effect';
 import { describe, expect, it } from 'vitest';
-import { BlogContent, blogContentLayer } from './blog.server.ts';
+import { BlogContent, blogContentLayer, findPostBySlug } from './blog.server.ts';
 
 const ROOT = '/content/blog';
 
@@ -33,25 +33,31 @@ notionId: "post-1"
 Hello from the test.
 `;
 
+// A file's text, or the error reading it should fail with.
+type FakeFile = string | { readonly error: PlatformError.SystemErrorTag };
+
 // The blog service over an in-memory file system: no real files, no mocks of node:fs.
-function withFiles(files: Record<string, string>) {
+function withFiles(files: Record<string, FakeFile>) {
+	const fail = (path: string, tag: PlatformError.SystemErrorTag) =>
+		Effect.fail(
+			PlatformError.systemError({
+				_tag: tag,
+				module: 'FileSystem',
+				method: 'readFileString',
+				pathOrDescriptor: path
+			})
+		);
 	const fileSystem = FileSystem.layerNoop({
-		readFileString: (path) =>
-			path in files
-				? Effect.succeed(files[path]!)
-				: Effect.fail(
-						PlatformError.systemError({
-							_tag: 'NotFound',
-							module: 'FileSystem',
-							method: 'readFileString',
-							pathOrDescriptor: path
-						})
-					)
+		readFileString: (path) => {
+			const file = files[path];
+			if (file === undefined) return fail(path, 'NotFound');
+			return typeof file === 'string' ? Effect.succeed(file) : fail(path, file.error);
+		}
 	});
 	return blogContentLayer(ROOT).pipe(Layer.provide(Layer.mergeAll(fileSystem, Path.layer)));
 }
 
-function run<A, E>(effect: Effect.Effect<A, E, BlogContent>, files: Record<string, string>) {
+function run<A, E>(effect: Effect.Effect<A, E, BlogContent>, files: Record<string, FakeFile>) {
 	return Effect.runPromise(Effect.provide(effect, withFiles(files)));
 }
 
@@ -104,9 +110,36 @@ describe('BlogContent.getPost', () => {
 		expect(post.readTime).toBe('1 min read');
 	});
 
+	it('counts the read time from the body', async () => {
+		const long = helloMarkdown.replace('Hello from the test.', 'word '.repeat(300));
+		const post = await run(
+			BlogContent.use((blog) => blog.getPost('hello')),
+			{ [`${ROOT}/hello.md`]: long }
+		);
+		expect(post.readTime).toBe('2 min read');
+	});
+
+	it('parses a post with CRLF line endings', async () => {
+		const post = await run(
+			BlogContent.use((blog) => blog.getPost('hello')),
+			{ [`${ROOT}/hello.md`]: helloMarkdown.replace(/\n/g, '\r\n') }
+		);
+		expect(post).toMatchObject({ title: 'Hello', content: 'Hello from the test.' });
+	});
+
 	it('fails with PostNotFound when the file is missing', async () => {
 		const error = await run(BlogContent.use((blog) => Effect.flip(blog.getPost('nope'))), {});
 		expect(error).toMatchObject({ _tag: 'PostNotFound', slug: 'nope' });
+	});
+
+	it('fails with PostUnreadable, naming the file, when the read fails another way', async () => {
+		const error = await run(
+			BlogContent.use((blog) => Effect.flip(blog.getPost('locked'))),
+			{ [`${ROOT}/locked.md`]: { error: 'PermissionDenied' } }
+		);
+		expect(error).toMatchObject({ _tag: 'PostUnreadable', slug: 'locked' });
+		expect(error.message).toContain(`${ROOT}/locked.md`);
+		expect(PlatformError.isPlatformError(error.cause)).toBe(true);
 	});
 
 	it('fails with PostUnreadable when the file has no frontmatter', async () => {
@@ -115,5 +148,24 @@ describe('BlogContent.getPost', () => {
 			{ [`${ROOT}/broken.md`]: 'Just a body, no frontmatter.' }
 		);
 		expect(error).toMatchObject({ _tag: 'PostUnreadable', slug: 'broken' });
+	});
+});
+
+// What loadPostBySlug runs: the routes rely on a missing post resolving to null.
+describe('findPostBySlug', () => {
+	it('resolves null when the file is missing', async () => {
+		expect(await run(findPostBySlug('nope'), {})).toBeNull();
+	});
+
+	it('resolves the post when it exists', async () => {
+		const post = await run(findPostBySlug('hello'), { [`${ROOT}/hello.md`]: helloMarkdown });
+		expect(post?.slug).toBe('hello');
+	});
+
+	it('still fails with PostUnreadable when the read fails another way', async () => {
+		const error = await run(Effect.flip(findPostBySlug('locked')), {
+			[`${ROOT}/locked.md`]: { error: 'PermissionDenied' }
+		});
+		expect(error._tag).toBe('PostUnreadable');
 	});
 });

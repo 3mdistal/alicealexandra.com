@@ -56,7 +56,7 @@ export class BlogContent extends Context.Service<
 >()('alicealexandra.com/BlogContent') {}
 
 /** Builds the blog service over whatever FileSystem and Path it's given. */
-export function makeBlogContent(root: string) {
+function makeBlogContent(root: string) {
 	return Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const path = yield* Path.Path;
@@ -116,6 +116,12 @@ export function makeBlogContent(root: string) {
 
 export const blogContentLayer = (root: string) => Layer.effect(BlogContent, makeBlogContent(root));
 
+/** A post, or null when it has no file, so its route can 404. */
+export const findPostBySlug = (slug: string) =>
+	BlogContent.use((blog) => blog.getPost(slug)).pipe(
+		Effect.catchTag('PostNotFound', () => Effect.succeed(null))
+	);
+
 // The server edge: one runtime for the blog, on Node's file system, reading the
 // content repo that the build clones into content/.
 const blogRuntime = ManagedRuntime.make(
@@ -128,11 +134,6 @@ export function loadPostsMeta(): Promise<BlogPostMeta[]> {
 	return blogRuntime.runPromise(BlogContent.use((blog) => blog.listPosts));
 }
 
-/** Resolves to null when the post has no file, so its route can 404. */
 export function loadPostBySlug(slug: string): Promise<BlogPost | null> {
-	return blogRuntime.runPromise(
-		BlogContent.use((blog) => blog.getPost(slug)).pipe(
-			Effect.catchTag('PostNotFound', () => Effect.succeed(null))
-		)
-	);
+	return blogRuntime.runPromise(findPostBySlug(slug));
 }
