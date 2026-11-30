@@ -1,9 +1,5 @@
-import fs from 'node:fs/promises';
-import * as path from 'node:path';
-import { type EditableMarkdownDocument, isValidContentSlug } from '#lib/content/editable-source.ts';
+import { isValidContentSlug } from '#lib/content/editable-source.ts';
 import { createContentSourceChecksum } from '#lib/content/editable-source.server.ts';
-
-const BLOG_CONTENT_PATH = path.join(process.cwd(), 'content', 'blog');
 
 const BLOG_FRONTMATTER_FIELDS = [
 	'title',
@@ -32,8 +28,6 @@ export interface BlogFrontmatter {
 	coverImageCaption: string;
 	notionId: string;
 }
-
-export type EditableBlogDocument = EditableMarkdownDocument<BlogFrontmatter>;
 
 export function isValidBlogSlug(slug: string): boolean {
 	return isValidContentSlug(slug);
@@ -67,7 +61,8 @@ export function normalizeBlogFrontmatter(
 }
 
 export function parseBlogMarkdown(content: string): { frontmatter: BlogFrontmatter; body: string } {
-	const frontmatterRegex = /^---\n([\s\S]*?)\n---\n?/;
+	// CRLF too, so a Windows checkout of the content parses the way Vercel's does.
+	const frontmatterRegex = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/;
 	const match = content.match(frontmatterRegex);
 
 	if (!match || !match[1]) {
@@ -120,25 +115,4 @@ export function serializeBlogMarkdown(frontmatter: BlogFrontmatter, body: string
 
 export function createBlogSourceChecksum(source: string): string {
 	return createContentSourceChecksum(source);
-}
-
-export async function loadRawBlogMarkdownBySlug(slug: string): Promise<EditableBlogDocument | null> {
-	if (!isValidBlogSlug(slug)) {
-		return null;
-	}
-
-	try {
-		const filePath = path.join(BLOG_CONTENT_PATH, `${slug}.md`);
-		const rawSource = await fs.readFile(filePath, 'utf-8');
-		const { frontmatter, body } = parseBlogMarkdown(rawSource);
-
-		return {
-			frontmatter,
-			content: body,
-			rawSource,
-			checksum: createBlogSourceChecksum(rawSource)
-		};
-	} catch {
-		return null;
-	}
 }

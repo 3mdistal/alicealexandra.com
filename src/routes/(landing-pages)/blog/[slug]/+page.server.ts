@@ -1,4 +1,4 @@
-import { loadPostsMeta, loadPostBySlug } from '#lib/content/blog.ts';
+import { loadPostsMeta, loadPostBySlug } from '#lib/content/blog.server.ts';
 import { measurePostImages } from '#lib/server/blog-image-sizes.ts';
 import { error } from '@sveltejs/kit';
 
