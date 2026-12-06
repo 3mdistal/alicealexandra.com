@@ -1,3 +1,4 @@
+import type { Config } from '@sveltejs/adapter-vercel';
 import { error, type RequestHandler } from '@sveltejs/kit';
 import type { BlogFrontmatter } from '#lib/content/blog-source.ts';
 import { isValidBlogSlug } from '#lib/content/blog-source.ts';
@@ -14,6 +15,9 @@ import {
 	savePostcard,
 	saveTallTale
 } from '#lib/server/blog-publishing.ts';
+
+// Room for the GitHub calls' own time limits to answer before Vercel's does.
+export const config: Config = { maxDuration: 60 };
 
 interface SaveWritingRequest {
 	frontmatter?:

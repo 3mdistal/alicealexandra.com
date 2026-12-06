@@ -9,7 +9,24 @@ import { createContentSourceChecksum } from '#lib/content/editable-source.server
 import { parsePoemMarkdown } from '#lib/content/poems.ts';
 import { parsePostcardMarkdown } from '#lib/content/postcards.ts';
 import { parseTallTaleMarkdown } from '#lib/content/tall-tales.ts';
-import { loadPreferredContentTextFile } from '#lib/server/content-repo.ts';
+import type { Config } from '@sveltejs/adapter-vercel';
+import { isGitHubTimeout, loadPreferredContentTextFile } from '#lib/server/content-repo.ts';
+
+// Room for the GitHub calls' own time limits to answer before Vercel's does.
+export const config: Config = { maxDuration: 60 };
+
+/** The file's text, or a 504 the editor can show when GitHub is too slow. */
+async function loadEditableSource(filePath: string) {
+	try {
+		return await loadPreferredContentTextFile(filePath);
+	} catch (caughtError) {
+		if (isGitHubTimeout(caughtError)) {
+			throw error(504, caughtError.message);
+		}
+
+		throw caughtError;
+	}
+}
 
 const SURFACE_PATHS: Record<string, (slug: string) => string> = {
 	blog: (slug) => `blog/${slug}.md`,
@@ -38,7 +55,7 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 	if (!filePathResolver) {
 		throw error(400, 'Invalid writing surface.');
 	}
-	const source = await loadPreferredContentTextFile(filePathResolver(slug));
+	const source = await loadEditableSource(filePathResolver(slug));
 	if (!source) {
 		throw error(404, 'Content document not found.');
 	}
