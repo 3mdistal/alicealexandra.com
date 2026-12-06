@@ -80,6 +80,9 @@ class PretendGitHub {
 	readonly trees = new Map<string, Map<string, string>>();
 	readonly calls: string[] = [];
 	readonly headers: Array<Record<string, string>> = [];
+	readonly bodies: unknown[] = [];
+	/** The last commit a save made, for faults that land it late. */
+	lastCommit = '';
 	readonly urls: URL[] = [];
 	/** Requests the client cancelled while they were still waiting on GitHub. */
 	aborts = 0;
@@ -202,12 +205,13 @@ class PretendGitHub {
 		if (route === 'POST /git/commits') {
 			const sha = `commit-${this.nextId++}`;
 			this.commits.set(sha, { tree: body.tree, parents: body.parents, message: body.message });
+			this.lastCommit = sha;
 			return [201, { sha, html_url: `https://github.com/alice/content/commit/${sha}` }];
 		}
 
 		if (route === 'PATCH /git/refs/heads/main') {
 			if (!this.commits.has(body.sha)) return [422, { message: 'Object does not exist' }];
-			if (!this.descendsFrom(body.sha, this.branch)) {
+			if (!body.force && !this.descendsFrom(body.sha, this.branch)) {
 				return [422, { message: 'Update is not a fast forward' }];
 			}
 			this.branch = body.sha;
@@ -223,6 +227,7 @@ class PretendGitHub {
 		this.calls.push(route);
 		this.urls.push(url);
 		this.headers.push(init.headers as Record<string, string>);
+		this.bodies.push(readJsonBody(init.body));
 		const signal = init.signal!;
 
 		const fault = this.takeFault(route);
@@ -343,6 +348,8 @@ describe('commitFiles', () => {
 		expect(github.file('blog/hello.md')).toBe('Edited.\n');
 		expect(github.file('blog/posts.json')).toBe('[{"slug":"hello"}]\n');
 
+		expect(github.bodies.at(-1)).toEqual({ sha: result.sha, force: false });
+
 		const headers = github.headers[0]!;
 		expect(headers['authorization']).toBe('Bearer test-token');
 		expect(headers['accept']).toBe('application/vnd.github+json');
@@ -414,6 +421,30 @@ describe('commitFiles', () => {
 		expect(github.count('GET /git/commits')).toBe(3);
 	});
 
+	it('tries again when a 2xx answer is cut off partway', async () => {
+		const github = new PretendGitHub(STARTING_FILES).failNext('GET /git/commits', {
+			kind: 'cut-body'
+		});
+
+		const result = await succeed(github, commit);
+
+		expect(github.count('GET /git/commits')).toBe(2);
+		expect(github.branch).toBe(result.sha);
+	});
+
+	it("names a 2xx answer that isn't JSON, and leaves it", async () => {
+		const github = new PretendGitHub(STARTING_FILES).failNext('GET /git/commits', {
+			kind: 'status',
+			status: 200,
+			body: '<html>'
+		});
+
+		const error = await failure(github, commit);
+
+		expect(error).toMatchObject({ _tag: 'GitHubBadResponse', step: 'reading the latest commit' });
+		expect(github.count('GET /git/commits')).toBe(1);
+	});
+
 	it("doesn't repeat a branch move GitHub refused because someone else saved first", async () => {
 		const github = new PretendGitHub(STARTING_FILES).failNext('PATCH', {
 			kind: 'status',
@@ -438,6 +469,19 @@ describe('commitFiles', () => {
 		const result = await succeed(github, commit);
 
 		expect(github.calls).toEqual(SAVE_STEPS);
+		expect(github.branch).toBe(result.sha);
+	});
+
+	it('counts a branch move as done when its 2xx answer stalls, without waiting on it', async () => {
+		const github = new PretendGitHub(STARTING_FILES).failNext('PATCH', {
+			kind: 'stall-body',
+			apply: true
+		});
+
+		const result = await succeed(github, commit);
+
+		expect(github.calls).toEqual(SAVE_STEPS);
+		expect(github.aborts).toBe(1);
 		expect(github.branch).toBe(result.sha);
 	});
 
@@ -500,6 +544,33 @@ describe('commitFiles', () => {
 			status: 422
 		});
 		expect(github.count('PATCH')).toBe(2);
+		// It checked once more before believing the refusal.
+		expect(github.count('GET /git/ref')).toBe(3);
+		expect(github.branch).toBe('commit-0');
+	});
+
+	it('counts the save as in when the lost move landed late and a second move was refused', async () => {
+		// The first move's answer is lost and the check still sees the old commit.
+		// Then the first move lands, another save builds on it, and GitHub refuses
+		// the second move as going backward.
+		const github = new PretendGitHub(STARTING_FILES)
+			.failNext('PATCH', { kind: 'hang' })
+			.failNext('PATCH', {
+				kind: 'status',
+				status: 422,
+				body: '{"message":"Update is not a fast forward"}',
+				before: () => {
+					github.branch = github.lastCommit;
+					github.landOtherCommit();
+				}
+			});
+
+		const result = await succeed(github, commit);
+
+		expect(github.count('PATCH')).toBe(2);
+		expect(github.count('GET /compare')).toBe(1);
+		expect(github.branch).toMatch(/^other-/);
+		expect(github.commits.get(github.branch)!.parents).toEqual([result.sha]);
 	});
 
 	it('reports the branch moved when another save landed during a lost move', async () => {
@@ -548,6 +619,23 @@ describe('commitFiles', () => {
 		});
 		expect(github.count('GET /git/ref')).toBe(2);
 		expect(github.count('PATCH')).toBe(1);
+	});
+
+	it("reports the save unconfirmed when GitHub's comparison is one it doesn't document", async () => {
+		const github = new PretendGitHub(STARTING_FILES)
+			.failNext('PATCH', {
+				kind: 'status',
+				status: 503,
+				before: () => github.landOtherCommit()
+			})
+			.failNext('GET /compare', { kind: 'status', status: 200, body: '{"status":"unknown"}' });
+
+		const error = await failure(github, commit);
+
+		expect(error).toMatchObject({
+			_tag: 'SaveUnconfirmed',
+			cause: { _tag: 'GitHubBadResponse', step: 'comparing commits' }
+		});
 	});
 
 	it('names a 2xx answer without the fields the editor needs, and leaves it', async () => {

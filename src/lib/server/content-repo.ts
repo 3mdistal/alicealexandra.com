@@ -93,7 +93,7 @@ function loadGitHubContentTextFile(filePath: string): Promise<string | null> {
 	return runContentRepo(readContentText(filePath));
 }
 
-export async function loadPreferredContentTextFile(
+async function loadPreferredContentTextFile(
 	filePath: string
 ): Promise<{ content: string; source: 'local' | 'github' } | null> {
 	const sourceLoaders = dev

@@ -138,7 +138,10 @@ const Ref = Schema.Struct({ object: Schema.Struct({ sha: Schema.String }) });
 const CommitTree = Schema.Struct({ tree: Schema.Struct({ sha: Schema.String }) });
 const CreatedTree = Schema.Struct({ sha: Schema.String });
 const CreatedCommit = Schema.Struct({ sha: Schema.String, html_url: Schema.String });
-const Comparison = Schema.Struct({ status: Schema.String });
+// Any other comparison status fails decoding, so the save is left unconfirmed.
+const Comparison = Schema.Struct({
+	status: Schema.Literals(['identical', 'ahead', 'behind', 'diverged'])
+});
 
 // The statuses Effect's own retryTransient treats as temporary, less 429: a
 // rate limit asks for a wait of a minute or more, longer than a save should take.
@@ -171,12 +174,23 @@ function nameFailure(
 			);
 		case 'TransportError':
 			return Effect.fail(new GitHubUnreachable({ step, cause: error }));
+		case 'DecodeError':
+			// JSON that doesn't parse is GitHub's answer; a body that stops
+			// arriving partway is the connection, and may pass on a second try.
+			return Effect.fail(
+				reason.cause instanceof SyntaxError
+					? new GitHubBadResponse({ step, cause: error })
+					: new GitHubUnreachable({ step, cause: error })
+			);
 		default:
 			return Effect.fail(new GitHubBadResponse({ step, cause: error }));
 	}
 }
 
 const GITHUB_API = 'https://api.github.com';
+
+/** How long a branch move's 2xx body may take to finish before it's dropped. */
+const MOVE_BODY_GRACE = '1 second';
 
 // What the save is doing, for the errors that name it.
 const STEP = {
@@ -271,18 +285,21 @@ function makeContentRepo(settings: ContentRepoSettings, timing: GitHubTiming) {
 			Ref
 		).pipe(Effect.map((ref) => ref.object.sha));
 
-		// A 2xx means the branch moved, so the body is read only to finish the
-		// answer: one cut off after the status still counts.
+		// A 2xx status means the branch moved. Its body only finishes the
+		// exchange, so it gets a moment and no say: one that stalls or is cut
+		// off after the status still counts as moved.
 		const pointBranchAt = (sha: string) =>
 			attempt(
 				STEP.moveBranch,
-				client
-					.execute(
-						HttpClientRequest.patch(`${repoPath}/git/refs/heads/${branch}`).pipe(
-							HttpClientRequest.bodyJsonUnsafe({ sha, force: false })
-						)
+				client.execute(
+					HttpClientRequest.patch(`${repoPath}/git/refs/heads/${branch}`).pipe(
+						HttpClientRequest.bodyJsonUnsafe({ sha, force: false })
 					)
-					.pipe(Effect.flatMap((response) => Effect.ignore(response.text)))
+				)
+			).pipe(
+				Effect.flatMap((response) =>
+					response.text.pipe(Effect.timeout(MOVE_BODY_GRACE), Effect.ignore)
+				)
 			);
 
 		/** Whether `head` is `base` or a commit built on it. */
@@ -297,8 +314,10 @@ function makeContentRepo(settings: ContentRepoSettings, timing: GitHubTiming) {
 		// lost, the move may have happened anyway, so the branch decides what
 		// comes next: on the new commit, or a commit built on it, the save is
 		// in; still on the old one, move it again; anywhere else, someone else
-		// saved in between. A check GitHub refuses leaves the save unconfirmed,
-		// while a second move GitHub refuses fails as any refused move does.
+		// saved in between. A check GitHub refuses leaves the save unconfirmed.
+		// A second move GitHub refuses is checked once more, since the lost
+		// move may have landed late with another save on top; if the save
+		// isn't there, it fails as any refused move does.
 		const moveBranch = (from: string, to: string) => {
 			const unconfirmedUnlessTransient = <A, R>(check: Effect.Effect<A, GitHubCallError, R>) =>
 				check.pipe(
@@ -308,13 +327,28 @@ function makeContentRepo(settings: ContentRepoSettings, timing: GitHubTiming) {
 					)
 				);
 
+			/** Whether the branch, now at `current`, holds the new commit. */
+			const holdsSave = (
+				current: string
+			): Effect.Effect<boolean, GitHubCallError | SaveUnconfirmed> =>
+				current === to ? Effect.succeed(true) : unconfirmedUnlessTransient(includes(current, to));
+
+			const isRefusal = (error: GitHubCallError) =>
+				error instanceof GitHubStatusError && error.status === 422;
+
 			const checkThenMove = Effect.gen(function* () {
 				const current = yield* unconfirmedUnlessTransient(readBranchOnce);
 				if (current === from) {
-					yield* pointBranchAt(to);
-				} else if (current !== to) {
-					const saved = yield* unconfirmedUnlessTransient(includes(current, to));
-					if (!saved) yield* new BranchMoved({ branch: settings.branch });
+					yield* pointBranchAt(to).pipe(
+						Effect.catchIf(isRefusal, (refusal) =>
+							Effect.gen(function* () {
+								const now = yield* unconfirmedUnlessTransient(readBranchOnce);
+								if (!(yield* holdsSave(now))) yield* Effect.fail(refusal);
+							})
+						)
+					);
+				} else if (!(yield* holdsSave(current))) {
+					yield* new BranchMoved({ branch: settings.branch });
 				}
 			});
 
