@@ -5,23 +5,10 @@ import {
 	parseBlogMarkdown
 } from '#lib/content/blog-source.ts';
 import type { Config } from '@sveltejs/adapter-vercel';
-import { isGitHubTimeout, loadPreferredContentTextFile } from '#lib/server/content-repo.ts';
+import { loadEditableSource } from '#lib/server/content-repo.ts';
 
 // Room for the GitHub calls' own time limits to answer before Vercel's does.
 export const config: Config = { maxDuration: 60 };
-
-/** The file's text, or a 504 the editor can show when GitHub is too slow. */
-async function loadEditableSource(filePath: string) {
-	try {
-		return await loadPreferredContentTextFile(filePath);
-	} catch (caughtError) {
-		if (isGitHubTimeout(caughtError)) {
-			throw error(504, caughtError.message);
-		}
-
-		throw caughtError;
-	}
-}
 
 export const GET: RequestHandler = async ({ locals, params }) => {
 	if (!locals.isOwner) {

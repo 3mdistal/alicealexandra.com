@@ -1,4 +1,5 @@
 import { dev } from '$app/env';
+import { error } from '@sveltejs/kit';
 
 import {
 	CONTENT_REPO_OWNER,
@@ -8,8 +9,7 @@ import {
 	GITHUB_TOKEN
 } from '$app/env/private';
 
-import { Effect, ManagedRuntime, Redacted } from 'effect';
-import { FetchHttpClient } from 'effect/http';
+import { Effect, Redacted } from 'effect';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
@@ -19,9 +19,9 @@ import {
 	type ContentRepoError,
 	type ContentRepoSettings,
 	type GitHubContentFile,
-	contentRepoLayer,
-	readContentText,
-	toPublishFailure
+	forTheRoutes,
+	PublishTimeout,
+	readContentText
 } from '#lib/server/github-content-repo.ts';
 
 // The server edge for the content repo on GitHub. The GitHub calls themselves
@@ -30,7 +30,6 @@ import {
 
 export {
 	decodeGitHubContent,
-	isGitHubTimeout,
 	PublishError,
 	type GitHubContentFile
 } from '#lib/server/github-content-repo.ts';
@@ -61,17 +60,8 @@ export function getBlogPublishStatus(): PublishStatus {
 	return getWritingPublishStatus();
 }
 
-// One runtime holds the fetch-based HTTP client; the content repo on top of it
-// is built per call from the current settings.
-const httpRuntime = ManagedRuntime.make(FetchHttpClient.layer);
-
 function runContentRepo<A>(program: Effect.Effect<A, ContentRepoError, ContentRepo>): Promise<A> {
-	return httpRuntime.runPromise(
-		program.pipe(
-			Effect.mapError(toPublishFailure),
-			Effect.provide(contentRepoLayer(readContentRepoSettings()))
-		)
-	);
+	return Effect.runPromise(forTheRoutes(program, readContentRepoSettings()));
 }
 
 export function loadGitHubFile(filePath: string): Promise<GitHubContentFile> {
@@ -136,4 +126,20 @@ export async function loadPreferredContentTextFile(
 	}
 
 	return null;
+}
+
+/**
+ * The file's text for the editor to open, or a 504 it can show when GitHub is
+ * too slow. Any other GitHub failure stays the routes' generic 500.
+ */
+export async function loadEditableSource(filePath: string) {
+	try {
+		return await loadPreferredContentTextFile(filePath);
+	} catch (caughtError) {
+		if (caughtError instanceof PublishTimeout) {
+			throw error(504, caughtError.message);
+		}
+
+		throw caughtError;
+	}
 }

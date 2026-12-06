@@ -1,11 +1,17 @@
 import { Context, Data, Duration, Effect, flow, Layer, Redacted, Schedule, Schema } from 'effect';
-import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from 'effect/http';
+import {
+	FetchHttpClient,
+	HttpClient,
+	HttpClientError,
+	HttpClientRequest,
+	HttpClientResponse
+} from 'effect/http';
 
 // The editor's publishing to the content repo on GitHub, written with Effect.
 // Every GitHub call has a time limit, the calls that are safe to repeat are
-// retried, and each way a call can fail has its own error. content-repo.ts is
-// the server edge: it turns these into the Promises and PublishErrors the API
-// routes already use, so nothing here reaches a component.
+// retried, a save has one deadline, and each way a call can fail has its own
+// error. content-repo.ts is the server edge the API routes call, so nothing
+// here reaches a component.
 
 /** A failure the API routes turn into an HTTP status and message for the editor. */
 export class PublishError extends Error {
@@ -15,6 +21,14 @@ export class PublishError extends Error {
 		super(message);
 		this.name = 'PublishError';
 		this.status = status;
+	}
+}
+
+/** GitHub was too slow to answer: the one failure the editor's open routes pass on too. */
+export class PublishTimeout extends PublishError {
+	constructor(message: string) {
+		super(message, 504);
+		this.name = 'PublishTimeout';
 	}
 }
 
@@ -37,17 +51,21 @@ export interface GitHubTiming {
 	readonly retries: number;
 	/** The wait before the first retry; it doubles each time, with jitter. */
 	readonly retryDelay: Duration.Input;
+	/** How long a whole commit may take, retries included. */
+	readonly saveDeadline: Duration.Input;
 }
 
 /**
- * A GitHub that stops answering fails a save in about 25 seconds instead of
- * leaving the editor waiting: three tries of eight seconds at the step that
- * hangs. The API routes set Vercel's limit to 60 seconds so this answers first.
+ * A save first reads the post, which takes at most about 20 seconds (three
+ * tries of 6), then commits, which gets 35. The whole save stays under the
+ * 60 seconds the API routes give Vercel, so the editor hears why it failed
+ * instead of Vercel cutting it off.
  */
 export const defaultGitHubTiming: GitHubTiming = {
-	attemptTimeout: '8 seconds',
+	attemptTimeout: '6 seconds',
 	retries: 2,
-	retryDelay: '300 millis'
+	retryDelay: '300 millis',
+	saveDeadline: '35 seconds'
 };
 
 const NOT_CONFIGURED_MESSAGE =
@@ -63,12 +81,12 @@ export class GitHubStatusError extends Data.TaggedError('GitHubStatusError')<{
 	readonly body: string;
 }> {}
 
-/** GitHub didn't answer in time, on every try. */
+/** GitHub didn't answer in time, on every try or before the save's deadline. */
 export class GitHubTimeout extends Data.TaggedError('GitHubTimeout')<{
 	readonly step: string;
 }> {}
 
-/** The request never got an answer: DNS, a refused or dropped connection. */
+/** No usable answer arrived: DNS, a refused or dropped connection, a body cut off. */
 export class GitHubUnreachable extends Data.TaggedError('GitHubUnreachable')<{
 	readonly step: string;
 	readonly cause: unknown;
@@ -85,7 +103,7 @@ export class BranchMoved extends Data.TaggedError('BranchMoved')<{
 	readonly branch: string;
 }> {}
 
-/** The branch update's answer was lost, and reading the branch afterwards failed too. */
+/** The branch move was sent, but whether it happened couldn't be checked. */
 export class SaveUnconfirmed extends Data.TaggedError('SaveUnconfirmed')<{
 	readonly cause: unknown;
 }> {}
@@ -120,6 +138,7 @@ const Ref = Schema.Struct({ object: Schema.Struct({ sha: Schema.String }) });
 const CommitTree = Schema.Struct({ tree: Schema.Struct({ sha: Schema.String }) });
 const CreatedTree = Schema.Struct({ sha: Schema.String });
 const CreatedCommit = Schema.Struct({ sha: Schema.String, html_url: Schema.String });
+const Comparison = Schema.Struct({ status: Schema.String });
 
 // The statuses Effect's own retryTransient treats as temporary, less 429: a
 // rate limit asks for a wait of a minute or more, longer than a save should take.
@@ -144,10 +163,11 @@ function nameFailure(
 	switch (reason._tag) {
 		case 'StatusCodeError':
 			return reason.response.text.pipe(
-				Effect.orElseSucceed(() => ''),
-				Effect.flatMap((body) =>
-					Effect.fail(new GitHubStatusError({ step, status: reason.response.status, body }))
-				)
+				Effect.matchEffect({
+					onFailure: (cause) => Effect.fail(new GitHubUnreachable({ step, cause })),
+					onSuccess: (body) =>
+						Effect.fail(new GitHubStatusError({ step, status: reason.response.status, body }))
+				})
 			);
 		case 'TransportError':
 			return Effect.fail(new GitHubUnreachable({ step, cause: error }));
@@ -157,6 +177,16 @@ function nameFailure(
 }
 
 const GITHUB_API = 'https://api.github.com';
+
+// What the save is doing, for the errors that name it.
+const STEP = {
+	readBranch: 'reading the branch',
+	readCommit: 'reading the latest commit',
+	createTree: 'creating the tree',
+	createCommit: 'creating the commit',
+	moveBranch: 'moving the branch',
+	compare: 'comparing commits'
+} as const;
 
 const notConfigured = Effect.fail(new GitHubNotConfigured());
 const notConfiguredRepo = ContentRepo.of({
@@ -182,19 +212,28 @@ function makeContentRepo(settings: ContentRepoSettings, timing: GitHubTiming) {
 			HttpClient.filterStatusOk
 		);
 
-		/** One GitHub call: send it, decode the answer, name any failure, and give up at the time limit. */
-		const call = <S extends Schema.Constraint>(
+		/** One try at a GitHub call: name any failure, and give up at the time limit. */
+		const attempt = <A, R>(
 			step: string,
-			request: HttpClientRequest.HttpClientRequest,
-			schema: S
-		): Effect.Effect<S['Type'], GitHubCallError, S['DecodingServices']> =>
-			client.execute(request).pipe(
-				Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
+			effect: Effect.Effect<A, HttpClientError.HttpClientError | Schema.SchemaError, R>
+		): Effect.Effect<A, GitHubCallError, R> =>
+			effect.pipe(
 				Effect.catch((error) => nameFailure(step, error)),
 				Effect.timeoutOrElse({
 					duration: timing.attemptTimeout,
 					orElse: () => Effect.fail(new GitHubTimeout({ step }))
 				})
+			);
+
+		/** A GitHub call whose answer is decoded with `schema`. */
+		const call = <S extends Schema.Constraint>(
+			step: string,
+			request: HttpClientRequest.HttpClientRequest,
+			schema: S
+		) =>
+			attempt(
+				step,
+				client.execute(request).pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)))
 			);
 
 		/** Tries a call that's safe to repeat again after a failure that may pass. */
@@ -227,89 +266,139 @@ function makeContentRepo(settings: ContentRepoSettings, timing: GitHubTiming) {
 		};
 
 		const readBranchOnce = call(
-			'reading the branch',
+			STEP.readBranch,
 			HttpClientRequest.get(`${repoPath}/git/ref/heads/${branch}`),
 			Ref
 		).pipe(Effect.map((ref) => ref.object.sha));
 
+		// A 2xx means the branch moved, so the body is read only to finish the
+		// answer: one cut off after the status still counts.
 		const pointBranchAt = (sha: string) =>
-			call(
-				'moving the branch',
-				HttpClientRequest.patch(`${repoPath}/git/refs/heads/${branch}`).pipe(
-					HttpClientRequest.bodyJsonUnsafe({ sha, force: false })
-				),
-				Ref
+			attempt(
+				STEP.moveBranch,
+				client
+					.execute(
+						HttpClientRequest.patch(`${repoPath}/git/refs/heads/${branch}`).pipe(
+							HttpClientRequest.bodyJsonUnsafe({ sha, force: false })
+						)
+					)
+					.pipe(Effect.flatMap((response) => Effect.ignore(response.text)))
 			);
 
+		/** Whether `head` is `base` or a commit built on it. */
+		const includes = (head: string, base: string) =>
+			call(
+				STEP.compare,
+				HttpClientRequest.get(`${repoPath}/compare/${base}...${head}`),
+				Comparison
+			).pipe(Effect.map(({ status }) => status === 'identical' || status === 'ahead'));
+
 		// Moving the branch is the one step anyone can see. When its answer is
-		// lost (a timeout, a dropped connection or a 5xx), the move may have
-		// happened anyway, so read the branch before trying again: already on
-		// the new commit means it worked, still on the old one means try again,
-		// anywhere else means someone else saved in between.
+		// lost, the move may have happened anyway, so the branch decides what
+		// comes next: on the new commit, or a commit built on it, the save is
+		// in; still on the old one, move it again; anywhere else, someone else
+		// saved in between. A check GitHub refuses leaves the save unconfirmed,
+		// while a second move GitHub refuses fails as any refused move does.
 		const moveBranch = (from: string, to: string) => {
+			const unconfirmedUnlessTransient = <A, R>(check: Effect.Effect<A, GitHubCallError, R>) =>
+				check.pipe(
+					Effect.catchIf(
+						(error) => !isTransient(error),
+						(cause) => Effect.fail(new SaveUnconfirmed({ cause }))
+					)
+				);
+
 			const checkThenMove = Effect.gen(function* () {
-				const current = yield* readBranchOnce;
+				const current = yield* unconfirmedUnlessTransient(readBranchOnce);
 				if (current === from) {
 					yield* pointBranchAt(to);
 				} else if (current !== to) {
-					yield* new BranchMoved({ branch: settings.branch });
+					const saved = yield* unconfirmedUnlessTransient(includes(current, to));
+					if (!saved) yield* new BranchMoved({ branch: settings.branch });
 				}
 			});
 
 			return pointBranchAt(to).pipe(
-				Effect.asVoid,
 				Effect.catchIf(isTransient, () => withRetries(checkThenMove)),
 				Effect.catchIf(isTransient, (cause) => Effect.fail(new SaveUnconfirmed({ cause })))
 			);
 		};
 
-		const commitFiles = Effect.fn('ContentRepo.commitFiles')(function* (
+		const commitFiles = (
 			files: ReadonlyArray<{ readonly path: string; readonly content: string }>,
 			message: string
-		) {
-			const headSha = yield* withRetries(readBranchOnce);
-			const headCommit = yield* withRetries(
-				call(
-					'reading the latest commit',
-					HttpClientRequest.get(`${repoPath}/git/commits/${headSha}`),
-					CommitTree
-				)
-			);
+		) =>
+			Effect.suspend(() => {
+				// How far this save got, for the deadline's error.
+				let step: string = STEP.readBranch;
+				let branchMoveSent = false;
 
-			// A new tree or commit is only stored, not shown, until the branch
-			// moves to it, so making either one twice does no harm.
-			const nextTree = yield* withRetries(
-				call(
-					'creating the tree',
-					HttpClientRequest.post(`${repoPath}/git/trees`).pipe(
-						HttpClientRequest.bodyJsonUnsafe({
-							base_tree: headCommit.tree.sha,
-							tree: files.map((file) => ({
-								path: file.path,
-								mode: '100644',
-								type: 'blob',
-								content: file.content
-							}))
-						})
-					),
-					CreatedTree
-				)
-			);
+				const save = Effect.gen(function* () {
+					const headSha = yield* withRetries(readBranchOnce);
 
-			const nextCommit = yield* withRetries(
-				call(
-					'creating the commit',
-					HttpClientRequest.post(`${repoPath}/git/commits`).pipe(
-						HttpClientRequest.bodyJsonUnsafe({ message, tree: nextTree.sha, parents: [headSha] })
-					),
-					CreatedCommit
-				)
-			);
+					step = STEP.readCommit;
+					const headCommit = yield* withRetries(
+						call(step, HttpClientRequest.get(`${repoPath}/git/commits/${headSha}`), CommitTree)
+					);
 
-			yield* moveBranch(headSha, nextCommit.sha);
+					// A new tree or commit is only stored, not shown, until the branch
+					// moves to it, so making either one twice does no harm.
+					step = STEP.createTree;
+					const nextTree = yield* withRetries(
+						call(
+							step,
+							HttpClientRequest.post(`${repoPath}/git/trees`).pipe(
+								HttpClientRequest.bodyJsonUnsafe({
+									base_tree: headCommit.tree.sha,
+									tree: files.map((file) => ({
+										path: file.path,
+										mode: '100644',
+										type: 'blob',
+										content: file.content
+									}))
+								})
+							),
+							CreatedTree
+						)
+					);
 
-			return { sha: nextCommit.sha, html_url: nextCommit.html_url } satisfies CommitResult;
-		});
+					step = STEP.createCommit;
+					const nextCommit = yield* withRetries(
+						call(
+							step,
+							HttpClientRequest.post(`${repoPath}/git/commits`).pipe(
+								HttpClientRequest.bodyJsonUnsafe({
+									message,
+									tree: nextTree.sha,
+									parents: [headSha]
+								})
+							),
+							CreatedCommit
+						)
+					);
+
+					step = STEP.moveBranch;
+					branchMoveSent = true;
+					yield* moveBranch(headSha, nextCommit.sha);
+
+					return { sha: nextCommit.sha, html_url: nextCommit.html_url } satisfies CommitResult;
+				});
+
+				// One deadline for the whole save. Before the branch move nothing
+				// anyone sees has changed; after it, the save may be in.
+				return save.pipe(
+					Effect.timeoutOrElse({
+						duration: timing.saveDeadline,
+						orElse: () =>
+							Effect.fail(
+								branchMoveSent
+									? new SaveUnconfirmed({ cause: new GitHubTimeout({ step }) })
+									: new GitHubTimeout({ step })
+							)
+					}),
+					Effect.withSpan('ContentRepo.commitFiles')
+				);
+			});
 
 		return ContentRepo.of({ readFile, commitFiles });
 	});
@@ -345,9 +434,9 @@ export const readContentText = (filePath: string) =>
 
 /**
  * The error the API routes see. Every message they returned before stays the
- * same; a timeout, a lost branch update and a branch moved mid-save are new.
- * A dropped connection or an answer GitHub's API doesn't describe stays a plain
- * Error, so the routes still answer those with their generic 500.
+ * same; a timeout, a save that can't be confirmed and a branch moved mid-save
+ * are new. A dropped connection or an answer GitHub's API doesn't describe
+ * stays a plain Error, so the routes still answer those with their generic 500.
  */
 export function toPublishFailure(error: ContentRepoError): Error {
 	switch (error._tag) {
@@ -359,19 +448,17 @@ export function toPublishFailure(error: ContentRepoError): Error {
 				error.status
 			);
 		case 'GitHubTimeout':
-			return new PublishError(
-				`GitHub didn't answer in time while ${error.step}, so nothing changed. Try again in a minute.`,
-				504
+			return new PublishTimeout(
+				`GitHub didn't answer in time while ${error.step}, so nothing changed. Try again in a minute.`
+			);
+		case 'SaveUnconfirmed':
+			return new PublishTimeout(
+				"GitHub didn't confirm the save. Refresh to see whether it went through before saving again."
 			);
 		case 'BranchMoved':
 			return new PublishError(
 				'The content repo changed while saving. Refresh to load the latest version before saving again.',
 				409
-			);
-		case 'SaveUnconfirmed':
-			return new PublishError(
-				"GitHub didn't confirm the save. Refresh to see whether it went through before saving again.",
-				504
 			);
 		case 'GitHubUnreachable':
 			return new Error(`Couldn't reach GitHub while ${error.step}.`, { cause: error.cause });
@@ -382,6 +469,17 @@ export function toPublishFailure(error: ContentRepoError): Error {
 	}
 }
 
-/** True for the failures that mean GitHub was too slow, so the editor can say so. */
-export const isGitHubTimeout = (error: unknown): error is PublishError =>
-	error instanceof PublishError && error.status === 504;
+/**
+ * A content repo program as the API routes need it: over fetch, failing with
+ * the errors they catch. runPromise rejects with that error itself.
+ */
+export const forTheRoutes = <A>(
+	program: Effect.Effect<A, ContentRepoError, ContentRepo>,
+	settings: ContentRepoSettings | null,
+	timing: GitHubTiming = defaultGitHubTiming
+): Effect.Effect<A, Error> =>
+	program.pipe(
+		Effect.mapError(toPublishFailure),
+		Effect.provide(contentRepoLayer(settings, timing)),
+		Effect.provide(FetchHttpClient.layer)
+	);

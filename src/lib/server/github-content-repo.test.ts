@@ -1,39 +1,48 @@
-import { Effect, Layer, Redacted } from 'effect';
-import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from 'effect/http';
+import { Effect, Redacted } from 'effect';
+import { FetchHttpClient } from 'effect/http';
 import { describe, expect, it } from 'vitest';
 import {
 	BranchMoved,
 	ContentRepo,
 	type ContentRepoSettings,
 	contentRepoLayer,
+	forTheRoutes,
 	GitHubBadResponse,
 	GitHubNotConfigured,
 	GitHubStatusError,
 	type GitHubTiming,
 	GitHubTimeout,
 	GitHubUnreachable,
-	isGitHubTimeout,
 	PublishError,
+	PublishTimeout,
 	readContentText,
 	SaveUnconfirmed,
 	toPublishFailure
 } from './github-content-repo.ts';
 
 // A pretend GitHub: an in-memory content repo behind the same REST routes the
-// editor calls, with faults to inject. No real GitHub calls, no mocks of fetch.
+// editor calls, answering through the real fetch client, with faults to inject.
 
-/** What a route does instead of (or after) answering normally. */
+/** When a fault does its work, and anything else that happens around it. */
+interface FaultHooks {
+	/** Do the work first, then misbehave anyway: a lost success. */
+	readonly apply?: boolean;
+	/** Runs before the route, such as another save landing on the branch. */
+	readonly before?: () => void;
+	/** Runs after the route has done its work. */
+	readonly after?: () => void;
+}
+
+/** What a route does instead of answering normally. */
 type Fault =
-	| {
-			readonly kind: 'status';
-			readonly status: number;
-			readonly body?: string;
-			/** Do the work first, then answer with this status anyway: a lost success. */
-			readonly apply?: boolean;
-			/** Runs before the route, such as another save landing on the branch. */
-			readonly before?: () => void;
-	  }
-	| { readonly kind: 'hang'; readonly apply?: boolean }
+	| ({ readonly kind: 'status'; readonly status: number; readonly body?: string } & FaultHooks)
+	/** Never answers, until the request is cancelled. */
+	| ({ readonly kind: 'hang' } & FaultHooks)
+	/** Sends its status, then its body stops partway until the request is cancelled. */
+	| ({ readonly kind: 'stall-body'; readonly status?: number } & FaultHooks)
+	/** Sends its status, then the connection drops partway through the body. */
+	| ({ readonly kind: 'cut-body'; readonly status?: number } & FaultHooks)
+	/** The connection drops before any answer. */
 	| { readonly kind: 'drop' };
 
 const REPO_PREFIX = '/repos/alice/content';
@@ -45,9 +54,24 @@ function toGitHubBase64(text: string): string {
 		.replace(/(.{60})/g, '$1\n');
 }
 
-function readJsonBody(request: HttpClientRequest.HttpClientRequest): any {
-	const body = request.body;
-	return body._tag === 'Uint8Array' ? JSON.parse(new TextDecoder().decode(body.body)) : undefined;
+function readJsonBody(body: RequestInit['body']): any {
+	return body instanceof Uint8Array ? JSON.parse(new TextDecoder().decode(body)) : undefined;
+}
+
+function answer(status: number, json: unknown) {
+	return new Response(typeof json === 'string' ? json : JSON.stringify(json), {
+		status,
+		headers: { 'content-type': 'application/json' }
+	});
+}
+
+function cutOffBody() {
+	return new ReadableStream<Uint8Array>({
+		start(controller) {
+			controller.enqueue(new TextEncoder().encode('{"message":'));
+			controller.error(new TypeError('terminated'));
+		}
+	});
 }
 
 class PretendGitHub {
@@ -55,8 +79,10 @@ class PretendGitHub {
 	readonly commits = new Map<string, { tree: string; parents: string[]; message: string }>();
 	readonly trees = new Map<string, Map<string, string>>();
 	readonly calls: string[] = [];
-	readonly requests: HttpClientRequest.HttpClientRequest[] = [];
+	readonly headers: Array<Record<string, string>> = [];
 	readonly urls: URL[] = [];
+	/** Requests the client cancelled while they were still waiting on GitHub. */
+	aborts = 0;
 	private nextId = 1;
 	private faults: Array<{ route: string; fault: Fault; remaining: number; skip: number }> = [];
 
@@ -90,6 +116,19 @@ class PretendGitHub {
 		this.branch = sha;
 	}
 
+	private descendsFrom(head: string, base: string): boolean {
+		const queue = [head];
+		const seen = new Set<string>();
+		while (queue.length > 0) {
+			const sha = queue.pop()!;
+			if (sha === base) return true;
+			if (seen.has(sha)) continue;
+			seen.add(sha);
+			queue.push(...(this.commits.get(sha)?.parents ?? []));
+		}
+		return false;
+	}
+
 	private takeFault(route: string): Fault | undefined {
 		const entry = this.faults.find((candidate) => route.startsWith(candidate.route));
 		if (!entry) return undefined;
@@ -100,6 +139,17 @@ class PretendGitHub {
 		entry.remaining -= 1;
 		if (entry.remaining === 0) this.faults.splice(this.faults.indexOf(entry), 1);
 		return entry.fault;
+	}
+
+	private onAbort(signal: AbortSignal, run: () => void) {
+		signal.addEventListener(
+			'abort',
+			() => {
+				this.aborts += 1;
+				run();
+			},
+			{ once: true }
+		);
 	}
 
 	private handle(route: string, body: any): [number, unknown] {
@@ -124,6 +174,21 @@ class PretendGitHub {
 				: [404, { message: 'Not Found' }];
 		}
 
+		if ((match = route.match(/^GET \/compare\/([^.]+)\.\.\.(.+)$/))) {
+			const [base, head] = [match[1]!, match[2]!];
+			if (!this.commits.has(base) || !this.commits.has(head))
+				return [404, { message: 'Not Found' }];
+			const status =
+				head === base
+					? 'identical'
+					: this.descendsFrom(head, base)
+						? 'ahead'
+						: this.descendsFrom(base, head)
+							? 'behind'
+							: 'diverged';
+			return [200, { status }];
+		}
+
 		if (route === 'POST /git/trees') {
 			const base = this.trees.get(body.base_tree);
 			if (!base) return [422, { message: 'Invalid tree info' }];
@@ -141,9 +206,8 @@ class PretendGitHub {
 		}
 
 		if (route === 'PATCH /git/refs/heads/main') {
-			const target = this.commits.get(body.sha);
-			if (!target) return [422, { message: 'Object does not exist' }];
-			if (body.sha !== this.branch && !target.parents.includes(this.branch)) {
+			if (!this.commits.has(body.sha)) return [422, { message: 'Object does not exist' }];
+			if (!this.descendsFrom(body.sha, this.branch)) {
 				return [422, { message: 'Update is not a fast forward' }];
 			}
 			this.branch = body.sha;
@@ -153,44 +217,45 @@ class PretendGitHub {
 		return [404, { message: 'Not Found' }];
 	}
 
-	readonly client = HttpClient.make((request, url) => {
-		const route = `${request.method} ${url.pathname.replace(REPO_PREFIX, '')}`;
+	readonly fetch: typeof globalThis.fetch = async (input, init = {}) => {
+		const url = new URL(String(input));
+		const route = `${init.method ?? 'GET'} ${url.pathname.replace(REPO_PREFIX, '')}`;
 		this.calls.push(route);
-		this.requests.push(request);
 		this.urls.push(url);
-
-		const answer = (status: number, json: unknown) =>
-			Effect.succeed(
-				HttpClientResponse.fromWeb(
-					request,
-					new Response(typeof json === 'string' ? json : JSON.stringify(json), {
-						status,
-						headers: { 'content-type': 'application/json' }
-					})
-				)
-			);
+		this.headers.push(init.headers as Record<string, string>);
+		const signal = init.signal!;
 
 		const fault = this.takeFault(route);
-		if (fault?.kind === 'drop') {
-			return Effect.fail(
-				new HttpClientError.HttpClientError({
-					reason: new HttpClientError.TransportError({ request, description: 'connection reset' })
-				})
-			);
+		if (!fault) {
+			const [status, json] = this.handle(route, readJsonBody(init.body));
+			return answer(status, json);
 		}
-		if (fault?.kind === 'status') fault.before?.();
-		if (fault && !fault.apply) {
-			return fault.kind === 'hang'
-				? Effect.never
-				: answer(fault.status, fault.body ?? { message: 'Server Error' });
-		}
+		if (fault.kind === 'drop') throw new TypeError('fetch failed');
 
-		const [status, json] = this.handle(route, readJsonBody(request));
-		if (fault?.kind === 'hang') return Effect.never;
-		if (fault?.kind === 'status')
-			return answer(fault.status, fault.body ?? { message: 'Server Error' });
-		return answer(status, json);
-	});
+		fault.before?.();
+		if (fault.apply) this.handle(route, readJsonBody(init.body));
+		fault.after?.();
+
+		switch (fault.kind) {
+			case 'status':
+				return answer(fault.status, fault.body ?? { message: 'Server Error' });
+			case 'hang':
+				return new Promise<Response>((_, reject) => {
+					this.onAbort(signal, () => reject(new DOMException('aborted', 'AbortError')));
+				});
+			case 'stall-body': {
+				const body = new ReadableStream<Uint8Array>({
+					start: (controller) => {
+						controller.enqueue(new TextEncoder().encode('{"sha":'));
+						this.onAbort(signal, () => controller.error(new DOMException('aborted', 'AbortError')));
+					}
+				});
+				return new Response(body, { status: fault.status ?? 200 });
+			}
+			case 'cut-body':
+				return new Response(cutOffBody(), { status: fault.status ?? 200 });
+		}
+	};
 }
 
 const settings: ContentRepoSettings = {
@@ -200,8 +265,21 @@ const settings: ContentRepoSettings = {
 	token: Redacted.make('test-token')
 };
 
-// The same policy as production, at test speed.
-const timing: GitHubTiming = { attemptTimeout: '50 millis', retries: 2, retryDelay: '1 millis' };
+// The same policy as production, at test speed. The deadline is out of reach
+// except in the tests for it.
+const timing: GitHubTiming = {
+	attemptTimeout: '50 millis',
+	retries: 2,
+	retryDelay: '1 millis',
+	saveDeadline: '5 seconds'
+};
+
+// Each try could outlast the save, so the save's deadline is what stops it.
+const shortDeadline: GitHubTiming = {
+	...timing,
+	attemptTimeout: '1 second',
+	saveDeadline: '100 millis'
+};
 
 const STARTING_FILES = {
 	'blog/hello.md': '---\ntitle: "Hello"\n---\n\nHello there.\n',
@@ -211,14 +289,13 @@ const STARTING_FILES = {
 function provide<A, E>(
 	github: PretendGitHub,
 	program: Effect.Effect<A, E, ContentRepo>,
-	repoSettings: ContentRepoSettings | null = settings
+	repoSettings: ContentRepoSettings | null = settings,
+	repoTiming: GitHubTiming = timing
 ) {
 	return program.pipe(
-		Effect.provide(
-			contentRepoLayer(repoSettings, timing).pipe(
-				Layer.provide(Layer.succeed(HttpClient.HttpClient, github.client))
-			)
-		)
+		Effect.provide(contentRepoLayer(repoSettings, repoTiming)),
+		Effect.provide(FetchHttpClient.layer),
+		Effect.provideService(FetchHttpClient.Fetch, github.fetch)
 	);
 }
 
@@ -228,8 +305,9 @@ const succeed = <A, E>(github: PretendGitHub, program: Effect.Effect<A, E, Conte
 const failure = <A, E>(
 	github: PretendGitHub,
 	program: Effect.Effect<A, E, ContentRepo>,
-	repoSettings: ContentRepoSettings | null = settings
-) => Effect.runPromise(Effect.flip(provide(github, program, repoSettings)));
+	repoSettings: ContentRepoSettings | null = settings,
+	repoTiming: GitHubTiming = timing
+) => Effect.runPromise(Effect.flip(provide(github, program, repoSettings, repoTiming)));
 
 const commit = ContentRepo.use((repo) =>
 	repo.commitFiles(
@@ -265,7 +343,7 @@ describe('commitFiles', () => {
 		expect(github.file('blog/hello.md')).toBe('Edited.\n');
 		expect(github.file('blog/posts.json')).toBe('[{"slug":"hello"}]\n');
 
-		const headers = github.requests[0]!.headers;
+		const headers = github.headers[0]!;
 		expect(headers['authorization']).toBe('Bearer test-token');
 		expect(headers['accept']).toBe('application/vnd.github+json');
 		expect(headers['user-agent']).toBe('alicealexandra-owner-editor');
@@ -293,13 +371,14 @@ describe('commitFiles', () => {
 		expect(github.branch).toBe(result.sha);
 	});
 
-	it('gives up after three tries when GitHub stops answering, leaving the branch alone', async () => {
+	it('gives up after three tries when GitHub stops answering, cancelling each, and leaves the branch alone', async () => {
 		const github = new PretendGitHub(STARTING_FILES).failNext('GET /git/ref', { kind: 'hang' }, 3);
 
 		const error = await failure(github, commit);
 
 		expect(error).toMatchObject({ _tag: 'GitHubTimeout', step: 'reading the branch' });
 		expect(github.count('GET /git/ref')).toBe(3);
+		expect(github.aborts).toBe(3);
 		expect(github.count('POST')).toBe(0);
 		expect(github.branch).toBe('commit-0');
 	});
@@ -322,6 +401,19 @@ describe('commitFiles', () => {
 		expect(github.count('GET /git/commits')).toBe(1);
 	});
 
+	it('names an error answer whose body is cut off a lost connection, not an empty error', async () => {
+		const github = new PretendGitHub(STARTING_FILES).failNext(
+			'GET /git/commits',
+			{ kind: 'cut-body', status: 404 },
+			3
+		);
+
+		const error = await failure(github, commit);
+
+		expect(error).toMatchObject({ _tag: 'GitHubUnreachable', step: 'reading the latest commit' });
+		expect(github.count('GET /git/commits')).toBe(3);
+	});
+
 	it("doesn't repeat a branch move GitHub refused because someone else saved first", async () => {
 		const github = new PretendGitHub(STARTING_FILES).failNext('PATCH', {
 			kind: 'status',
@@ -337,6 +429,18 @@ describe('commitFiles', () => {
 		expect(github.branch).toMatch(/^other-/);
 	});
 
+	it('counts a branch move as done when its 2xx answer is cut off', async () => {
+		const github = new PretendGitHub(STARTING_FILES).failNext('PATCH', {
+			kind: 'cut-body',
+			apply: true
+		});
+
+		const result = await succeed(github, commit);
+
+		expect(github.calls).toEqual(SAVE_STEPS);
+		expect(github.branch).toBe(result.sha);
+	});
+
 	it('counts a lost answer to the branch move as saved when the branch already moved', async () => {
 		const github = new PretendGitHub(STARTING_FILES).failNext('PATCH', {
 			kind: 'status',
@@ -348,6 +452,22 @@ describe('commitFiles', () => {
 
 		expect(github.calls).toEqual([...SAVE_STEPS, 'GET /git/ref/heads/main']);
 		expect(github.branch).toBe(result.sha);
+	});
+
+	it('counts the save as in when someone else has already saved on top of it', async () => {
+		const github = new PretendGitHub(STARTING_FILES).failNext('PATCH', {
+			kind: 'status',
+			status: 502,
+			apply: true,
+			after: () => github.landOtherCommit()
+		});
+
+		const result = await succeed(github, commit);
+
+		expect(github.count('PATCH')).toBe(1);
+		expect(github.count('GET /compare')).toBe(1);
+		expect(github.branch).toMatch(/^other-/);
+		expect(github.commits.get(github.branch)!.parents).toEqual([result.sha]);
 	});
 
 	it('moves the branch again when the lost move never happened', async () => {
@@ -363,6 +483,25 @@ describe('commitFiles', () => {
 		expect(github.branch).toBe(result.sha);
 	});
 
+	it('fails as a refused move when GitHub refuses the second move too', async () => {
+		const github = new PretendGitHub(STARTING_FILES)
+			.failNext('PATCH', { kind: 'status', status: 502 })
+			.failNext('PATCH', {
+				kind: 'status',
+				status: 422,
+				body: '{"message":"Reference update failed"}'
+			});
+
+		const error = await failure(github, commit);
+
+		expect(error).toMatchObject({
+			_tag: 'GitHubStatusError',
+			step: 'moving the branch',
+			status: 422
+		});
+		expect(github.count('PATCH')).toBe(2);
+	});
+
 	it('reports the branch moved when another save landed during a lost move', async () => {
 		const github = new PretendGitHub(STARTING_FILES).failNext('PATCH', {
 			kind: 'status',
@@ -374,6 +513,7 @@ describe('commitFiles', () => {
 
 		expect(error).toMatchObject({ _tag: 'BranchMoved', branch: 'main' });
 		expect(github.count('PATCH')).toBe(1);
+		expect(github.count('GET /compare')).toBe(1);
 		expect(github.branch).toMatch(/^other-/);
 	});
 
@@ -393,6 +533,21 @@ describe('commitFiles', () => {
 		expect(github.count('PATCH')).toBe(1);
 		// The move did land, which is why the editor is told to refresh and look.
 		expect(github.branch).not.toBe('commit-0');
+	});
+
+	it('reports the save unconfirmed when GitHub refuses the check after a lost move', async () => {
+		const github = new PretendGitHub(STARTING_FILES)
+			.failNext('PATCH', { kind: 'status', status: 502 })
+			.failNext('GET /git/ref', { kind: 'status', status: 403 }, 1, 1);
+
+		const error = await failure(github, commit);
+
+		expect(error).toMatchObject({
+			_tag: 'SaveUnconfirmed',
+			cause: { _tag: 'GitHubStatusError', step: 'reading the branch', status: 403 }
+		});
+		expect(github.count('GET /git/ref')).toBe(2);
+		expect(github.count('PATCH')).toBe(1);
 	});
 
 	it('names a 2xx answer without the fields the editor needs, and leaves it', async () => {
@@ -415,6 +570,41 @@ describe('commitFiles', () => {
 
 		expect(error).toMatchObject({ _tag: 'GitHubNotConfigured' });
 		expect(github.calls).toEqual([]);
+	});
+});
+
+describe("the save's deadline", () => {
+	it('stops a save that runs out of time before the branch move, with nothing changed', async () => {
+		const github = new PretendGitHub(STARTING_FILES).failNext(
+			'POST /git/trees',
+			{ kind: 'hang' },
+			3
+		);
+
+		const error = await failure(github, commit, settings, shortDeadline);
+
+		expect(error).toMatchObject({ _tag: 'GitHubTimeout', step: 'creating the tree' });
+		expect(github.count('POST /git/trees')).toBe(1);
+		expect(github.aborts).toBe(1);
+		expect(github.count('PATCH')).toBe(0);
+		expect(github.branch).toBe('commit-0');
+	});
+
+	it('calls the save unconfirmed when time runs out after the branch move was sent', async () => {
+		const github = new PretendGitHub(STARTING_FILES).failNext('PATCH', {
+			kind: 'hang',
+			apply: true
+		});
+
+		const error = await failure(github, commit, settings, shortDeadline);
+
+		expect(error).toMatchObject({
+			_tag: 'SaveUnconfirmed',
+			cause: { _tag: 'GitHubTimeout', step: 'moving the branch' }
+		});
+		expect(github.count('PATCH')).toBe(1);
+		expect(github.aborts).toBe(1);
+		expect(github.branch).not.toBe('commit-0');
 	});
 });
 
@@ -477,6 +667,57 @@ describe('readFile', () => {
 
 		expect(error).toMatchObject({ _tag: 'GitHubTimeout', step: 'reading blog/hello.md' });
 	});
+
+	it('cancels a read whose answer stops partway, and tries again', async () => {
+		const github = new PretendGitHub(STARTING_FILES).failNext(
+			'GET /contents',
+			{ kind: 'stall-body' },
+			3
+		);
+
+		const error = await failure(github, readContentText('blog/hello.md'));
+
+		expect(error).toMatchObject({ _tag: 'GitHubTimeout', step: 'reading blog/hello.md' });
+		expect(github.count('GET /contents')).toBe(3);
+		expect(github.aborts).toBe(3);
+	});
+});
+
+describe('forTheRoutes', () => {
+	const forRoutes = <A>(github: PretendGitHub, repoSettings: ContentRepoSettings | null) =>
+		Effect.runPromise(
+			forTheRoutes(commit, repoSettings, timing).pipe(
+				Effect.provideService(FetchHttpClient.Fetch, github.fetch)
+			)
+		).then(
+			() => expect.unreachable('the save should fail'),
+			(rejection: unknown) => rejection as A
+		);
+
+	it("rejects the routes' Promise with the PublishError itself", async () => {
+		const github = new PretendGitHub(STARTING_FILES).failNext('PATCH', {
+			kind: 'status',
+			status: 422,
+			body: '{"message":"Update is not a fast forward"}'
+		});
+
+		const rejection = await forRoutes<Error>(github, settings);
+
+		expect(rejection).toBeInstanceOf(PublishError);
+		expect(rejection).toMatchObject({
+			status: 422,
+			message: 'GitHub request failed (422): {"message":"Update is not a fast forward"}'
+		});
+	});
+
+	it('rejects with the old not-configured message', async () => {
+		const rejection = await forRoutes<Error>(new PretendGitHub(STARTING_FILES), null);
+
+		expect(rejection).toBeInstanceOf(PublishError);
+		expect(rejection.message).toBe(
+			'Content publishing is not configured. Set CONTENT_REPO_OWNER, CONTENT_REPO_NAME, and GITHUB_WRITE_TOKEN.'
+		);
+	});
 });
 
 describe('toPublishFailure', () => {
@@ -504,22 +745,38 @@ describe('toPublishFailure', () => {
 	});
 
 	it('gives the new failures their own statuses and messages', () => {
-		expect(toPublishFailure(new GitHubTimeout({ step: 'creating the tree' }))).toMatchObject({
+		const timedOut = toPublishFailure(new GitHubTimeout({ step: 'creating the tree' }));
+		expect(timedOut).toBeInstanceOf(PublishTimeout);
+		expect(timedOut).toMatchObject({
 			status: 504,
 			message:
 				"GitHub didn't answer in time while creating the tree, so nothing changed. Try again in a minute."
 		});
+
 		expect(toPublishFailure(new BranchMoved({ branch: 'main' }))).toMatchObject({
 			status: 409,
 			message:
 				'The content repo changed while saving. Refresh to load the latest version before saving again.'
 		});
+
 		const unconfirmed = toPublishFailure(
 			new SaveUnconfirmed({ cause: new GitHubTimeout({ step: 'reading the branch' }) })
 		);
-		expect(unconfirmed).toBeInstanceOf(PublishError);
-		expect(unconfirmed).toMatchObject({ status: 504 });
-		expect(isGitHubTimeout(unconfirmed)).toBe(true);
+		expect(unconfirmed).toBeInstanceOf(PublishTimeout);
+		expect(unconfirmed).toMatchObject({
+			status: 504,
+			message:
+				"GitHub didn't confirm the save. Refresh to see whether it went through before saving again."
+		});
+	});
+
+	it("keeps GitHub's own 504 a status error, not the site's timeout", () => {
+		const gatewayTimeout = toPublishFailure(
+			new GitHubStatusError({ step: 'reading the branch', status: 504, body: 'Gateway Timeout' })
+		);
+		expect(gatewayTimeout).toBeInstanceOf(PublishError);
+		expect(gatewayTimeout).not.toBeInstanceOf(PublishTimeout);
+		expect(gatewayTimeout.message).toBe('GitHub request failed (504): Gateway Timeout');
 	});
 
 	it('leaves a dropped connection or an odd answer a plain error, so the routes still answer with their generic 500', () => {
