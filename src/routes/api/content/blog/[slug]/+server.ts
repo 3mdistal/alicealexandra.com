@@ -4,7 +4,11 @@ import {
 	isValidBlogSlug,
 	parseBlogMarkdown
 } from '#lib/content/blog-source.ts';
-import { loadPreferredContentTextFile } from '#lib/server/content-repo.ts';
+import type { Config } from '@sveltejs/adapter-vercel';
+import { loadEditableSource } from '#lib/server/content-repo.ts';
+
+// Room for the GitHub calls' own time limits to answer before Vercel's does.
+export const config: Config = { maxDuration: 60 };
 
 export const GET: RequestHandler = async ({ locals, params }) => {
 	if (!locals.isOwner) {
@@ -16,7 +20,7 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 		throw error(400, 'Invalid blog slug.');
 	}
 
-	const source = await loadPreferredContentTextFile(`blog/${slug}.md`);
+	const source = await loadEditableSource(`blog/${slug}.md`);
 	if (!source) {
 		throw error(404, 'Blog post not found.');
 	}

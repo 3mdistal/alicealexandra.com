@@ -9,7 +9,11 @@ import { createContentSourceChecksum } from '#lib/content/editable-source.server
 import { parsePoemMarkdown } from '#lib/content/poems.ts';
 import { parsePostcardMarkdown } from '#lib/content/postcards.ts';
 import { parseTallTaleMarkdown } from '#lib/content/tall-tales.ts';
-import { loadPreferredContentTextFile } from '#lib/server/content-repo.ts';
+import type { Config } from '@sveltejs/adapter-vercel';
+import { loadEditableSource } from '#lib/server/content-repo.ts';
+
+// Room for the GitHub calls' own time limits to answer before Vercel's does.
+export const config: Config = { maxDuration: 60 };
 
 const SURFACE_PATHS: Record<string, (slug: string) => string> = {
 	blog: (slug) => `blog/${slug}.md`,
@@ -38,7 +42,7 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 	if (!filePathResolver) {
 		throw error(400, 'Invalid writing surface.');
 	}
-	const source = await loadPreferredContentTextFile(filePathResolver(slug));
+	const source = await loadEditableSource(filePathResolver(slug));
 	if (!source) {
 		throw error(404, 'Content document not found.');
 	}

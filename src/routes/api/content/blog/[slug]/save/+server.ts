@@ -1,3 +1,4 @@
+import type { Config } from '@sveltejs/adapter-vercel';
 import { error, type RequestHandler } from '@sveltejs/kit';
 import {
 	normalizeBlogFrontmatter,
@@ -5,6 +6,9 @@ import {
 	isValidBlogSlug
 } from '#lib/content/blog-source.ts';
 import { PublishError, saveBlogPost } from '#lib/server/blog-publishing.ts';
+
+// Room for the GitHub calls' own time limits to answer before Vercel's does.
+export const config: Config = { maxDuration: 60 };
 
 interface SaveBlogRequest {
 	frontmatter?: Partial<BlogFrontmatter>;

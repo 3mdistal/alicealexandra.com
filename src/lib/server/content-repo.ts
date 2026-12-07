@@ -1,4 +1,5 @@
 import { dev } from '$app/env';
+import { error } from '@sveltejs/kit';
 
 import {
 	CONTENT_REPO_OWNER,
@@ -8,107 +9,70 @@ import {
 	GITHUB_TOKEN
 } from '$app/env/private';
 
+import { Effect, Redacted } from 'effect';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
-export interface GitHubContentFile {
-	sha: string;
-	content: string;
-}
+import {
+	ContentRepo,
+	type CommitResult,
+	type ContentRepoError,
+	type ContentRepoSettings,
+	type GitHubContentFile,
+	forTheRoutes,
+	PublishTimeout,
+	readContentText
+} from '#lib/server/github-content-repo.ts';
 
-interface ContentRepoConfig {
-	owner: string;
-	repo: string;
-	branch: string;
-	token: string;
-}
+// The server edge for the content repo on GitHub. The GitHub calls themselves
+// are Effects in github-content-repo.ts; the routes keep calling the Promise
+// functions here and catching PublishError, as before.
+
+export {
+	decodeGitHubContent,
+	PublishError,
+	type GitHubContentFile
+} from '#lib/server/github-content-repo.ts';
+
 interface PublishStatus {
 	contentRepoConfigured: boolean;
 }
 
-export class PublishError extends Error {
-	status: number;
-
-	constructor(message: string, status = 500) {
-		super(message);
-		this.name = 'PublishError';
-		this.status = status;
-	}
-}
-
-function getContentRepoConfig(): ContentRepoConfig {
+/** Read on every call: these are runtime variables, and a missing one means not configured. */
+function readContentRepoSettings(): ContentRepoSettings | null {
 	const owner = CONTENT_REPO_OWNER?.trim() || '';
 	const repo = CONTENT_REPO_NAME?.trim() || '';
 	const branch = CONTENT_REPO_BRANCH?.trim() || 'main';
 	const token = GITHUB_WRITE_TOKEN?.trim() || GITHUB_TOKEN?.trim() || '';
 
 	if (!owner || !repo || !token) {
-		throw new PublishError(
-			'Content publishing is not configured. Set CONTENT_REPO_OWNER, CONTENT_REPO_NAME, and GITHUB_WRITE_TOKEN.',
-			500
-		);
+		return null;
 	}
 
-	return { owner, repo, branch, token };
+	return { owner, repo, branch, token: Redacted.make(token) };
 }
 
 export function getWritingPublishStatus(): PublishStatus {
-	return {
-		contentRepoConfigured: Boolean(
-			CONTENT_REPO_OWNER?.trim() &&
-			CONTENT_REPO_NAME?.trim() &&
-			(GITHUB_WRITE_TOKEN?.trim() || GITHUB_TOKEN?.trim())
-		)
-	};
+	return { contentRepoConfigured: readContentRepoSettings() !== null };
 }
 
 export function getBlogPublishStatus(): PublishStatus {
 	return getWritingPublishStatus();
 }
 
-async function githubRequest<T>(
-	config: ContentRepoConfig,
-	requestPath: string,
-	init?: RequestInit
-): Promise<T> {
-	const response = await fetch(`https://api.github.com${requestPath}`, {
-		...init,
-		headers: {
-			Accept: 'application/vnd.github+json',
-			Authorization: `Bearer ${config.token}`,
-			'User-Agent': 'alicealexandra-owner-editor',
-			'Content-Type': 'application/json',
-			...init?.headers
-		}
-	});
-
-	if (!response.ok) {
-		const errorText = await response.text();
-		throw new PublishError(
-			`GitHub request failed (${response.status}): ${errorText}`,
-			response.status
-		);
-	}
-
-	return (await response.json()) as T;
+function runContentRepo<A>(program: Effect.Effect<A, ContentRepoError, ContentRepo>): Promise<A> {
+	return Effect.runPromise(forTheRoutes(program, readContentRepoSettings()));
 }
 
-export function decodeGitHubContent(file: GitHubContentFile): string {
-	return Buffer.from(file.content.replace(/\n/g, ''), 'base64').toString('utf-8');
+export function loadGitHubFile(filePath: string): Promise<GitHubContentFile> {
+	return runContentRepo(ContentRepo.use((repo) => repo.readFile(filePath)));
 }
 
-export async function loadGitHubFile(filePath: string): Promise<GitHubContentFile> {
-	const config = getContentRepoConfig();
-	const encodedPath = filePath
-		.split('/')
-		.map((segment) => encodeURIComponent(segment))
-		.join('/');
-	const response = await githubRequest<{ sha: string; content: string }>(
-		config,
-		`/repos/${config.owner}/${config.repo}/contents/${encodedPath}?ref=${encodeURIComponent(config.branch)}`
-	);
-
-	return { sha: response.sha, content: response.content };
+export function createContentRepoCommit(
+	files: Array<{ path: string; content: string }>,
+	message: string
+): Promise<CommitResult> {
+	return runContentRepo(ContentRepo.use((repo) => repo.commitFiles(files, message)));
 }
 
 async function loadLocalContentTextFile(filePath: string): Promise<string | null> {
@@ -125,30 +89,11 @@ async function loadLocalContentTextFile(filePath: string): Promise<string | null
 	}
 }
 
-async function loadGitHubContentTextFile(filePath: string): Promise<string | null> {
-	try {
-		const githubFile = await loadGitHubFile(filePath);
-		return decodeGitHubContent(githubFile);
-	} catch (error) {
-		if (error instanceof PublishError) {
-			if (error.status === 404 || error.status === 409) {
-				return null;
-			}
-
-			if (
-				error.message.includes('Content publishing is not configured') ||
-				error.status === 401 ||
-				error.status === 403
-			) {
-				return null;
-			}
-		}
-
-		throw error;
-	}
+function loadGitHubContentTextFile(filePath: string): Promise<string | null> {
+	return runContentRepo(readContentText(filePath));
 }
 
-export async function loadPreferredContentTextFile(
+async function loadPreferredContentTextFile(
 	filePath: string
 ): Promise<{ content: string; source: 'local' | 'github' } | null> {
 	const sourceLoaders = dev
@@ -183,62 +128,18 @@ export async function loadPreferredContentTextFile(
 	return null;
 }
 
-export async function createContentRepoCommit(
-	files: Array<{ path: string; content: string }>,
-	message: string
-) {
-	const config = getContentRepoConfig();
-	const headRef = await githubRequest<{ object: { sha: string } }>(
-		config,
-		`/repos/${config.owner}/${config.repo}/git/ref/heads/${encodeURIComponent(config.branch)}`
-	);
-	const headSha = headRef.object.sha;
-	const headCommit = await githubRequest<{ tree: { sha: string } }>(
-		config,
-		`/repos/${config.owner}/${config.repo}/git/commits/${headSha}`
-	);
-
-	const nextTree = await githubRequest<{ sha: string }>(
-		config,
-		`/repos/${config.owner}/${config.repo}/git/trees`,
-		{
-			method: 'POST',
-			body: JSON.stringify({
-				base_tree: headCommit.tree.sha,
-				tree: files.map((file) => ({
-					path: file.path,
-					mode: '100644',
-					type: 'blob',
-					content: file.content
-				}))
-			})
+/**
+ * The file's text for the editor to open, or a 504 it can show when GitHub is
+ * too slow. Any other GitHub failure stays the routes' generic 500.
+ */
+export async function loadEditableSource(filePath: string) {
+	try {
+		return await loadPreferredContentTextFile(filePath);
+	} catch (caughtError) {
+		if (caughtError instanceof PublishTimeout) {
+			throw error(504, caughtError.message);
 		}
-	);
 
-	const nextCommit = await githubRequest<{ sha: string; html_url: string }>(
-		config,
-		`/repos/${config.owner}/${config.repo}/git/commits`,
-		{
-			method: 'POST',
-			body: JSON.stringify({
-				message,
-				tree: nextTree.sha,
-				parents: [headSha]
-			})
-		}
-	);
-
-	await githubRequest(
-		config,
-		`/repos/${config.owner}/${config.repo}/git/refs/heads/${encodeURIComponent(config.branch)}`,
-		{
-			method: 'PATCH',
-			body: JSON.stringify({
-				sha: nextCommit.sha,
-				force: false
-			})
-		}
-	);
-
-	return nextCommit;
+		throw caughtError;
+	}
 }
