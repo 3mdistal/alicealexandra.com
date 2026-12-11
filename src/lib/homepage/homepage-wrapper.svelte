@@ -4,10 +4,10 @@
 
 <script lang="ts">
 	import HomepageSection from '#lib/homepage/homepage-section.svelte';
-	import { onNavigate } from '$app/navigation';
+	import { afterNavigate, onNavigate } from '$app/navigation';
 	import { names } from '../stores';
 	import { prefersReducedMotion } from '#lib/accessibility/prefers-reduced-motion.ts';
-	import { onMount } from 'svelte';
+	import { getTheme } from '#lib/theme/route-theme.ts';
 	import { get } from 'svelte/store';
 
 	type Gsap = typeof import('gsap').gsap;
@@ -46,6 +46,17 @@
 	}
 
 	let opening = false;
+	let folding = false;
+
+	// Both directions use the same full-screen pose, measured before any anticipation.
+	function fullScreen(selected: HTMLElement) {
+		const bounds = selected.getBoundingClientRect();
+		const center = bounds.top + bounds.height / 2 - Number(gsap?.getProperty(selected, 'y') ?? 0);
+		// The deepest curve occupies less than 30% of its box. Stretch the band from
+		// -70vh to 130vh so even that trough clears the top edge.
+		const height = window.innerHeight;
+		return { y: height * 0.3 - center, scaleY: (2 * height) / selected.offsetHeight, opacity: 1 };
+	}
 
 	// Wait for route data before moving. SvelteKit swaps pages once the wave covers the screen.
 	onNavigate(async ({ to, type }) => {
@@ -57,42 +68,74 @@
 		opening = true;
 		reveal();
 		gsap.killTweensOf(bands);
-		const bounds = selected.getBoundingClientRect();
-		const center = bounds.top + bounds.height / 2 - Number(gsap.getProperty(selected, 'y'));
-		// The deepest curve occupies less than 30% of its box. Stretch the band from
-		// -70vh to 130vh so even that trough clears the top edge.
-		const height = window.innerHeight;
-		const timeline = gsap.timeline({ defaults: { duration: 0.6, ease: 'power2.inOut' } });
-		timeline.to(
-			selected,
-			{
-				y: height * 0.3 - center,
-				scaleY: (2 * height) / selected.offsetHeight,
-				opacity: 1
-			},
-			0
-		);
+		const cover = fullScreen(selected);
+		const timeline = gsap.timeline();
+		// Press the whole stack down together, including the lifted hover target.
+		timeline.to(bands, {
+			y: Math.min(window.innerHeight * 0.1, 80),
+			duration: 0.22,
+			ease: 'power3.out'
+		});
+		timeline.addLabel('rise');
+		timeline.to(selected, { ...cover, duration: 0.6, ease: 'power2.inOut' }, 'rise');
 		const foreground = bands.slice(bands.indexOf(selected) + 1);
 		if (foreground.length) {
-			timeline.to(foreground, { y: height }, 0);
+			timeline.to(
+				foreground,
+				{ y: window.innerHeight, duration: 0.6, ease: 'power2.inOut' },
+				'rise'
+			);
 		}
 		await timeline;
 	});
 
-	onMount(async () => {
-		const introStart = introStartedAt();
+	function returnHome(selected: HTMLElement) {
+		const { y, scaleY } = fullScreen(selected);
+		const timing = { duration: 650, easing: 'cubic-bezier(0.22, 0.8, 0.25, 1)' };
+		folding = true;
+		const fold = selected.animate(
+			[{ transform: `translateY(${y}px) scaleY(${scaleY})` }, { transform: 'none' }],
+			timing
+		);
+		fold.onfinish = fold.oncancel = () => {
+			folding = false;
+		};
+		for (let band = selected.nextElementSibling; band; band = band.nextElementSibling) {
+			band.animate([{ transform: 'translateY(100vh)' }, { transform: 'none' }], timing);
+		}
+		for (const link of homepageWrapper.querySelectorAll('a')) {
+			link.animate([{ opacity: 0 }, { opacity: 1 }], {
+				delay: 250,
+				duration: 300,
+				fill: 'backwards'
+			});
+		}
+		reveal();
+	}
 
+	let started = false;
+	afterNavigate(async ({ from }) => {
+		if (started) return;
+		started = true;
+		const introStart = introStartedAt();
 		if (get(prefersReducedMotion)) {
 			reveal();
 			return;
 		}
 
+		// Restore the wave before first paint, even on a direct visit to a subpage
+		// where the homepage animation library hasn't loaded yet.
+		const source = from && getTheme(from.url.pathname);
+		const returning =
+			source && homepageWrapper.querySelector<HTMLElement>('.homepage-section.' + source);
+		if (returning) returnHome(returning);
 		try {
 			gsap = (await import('gsap')).gsap;
 		} catch {
 			reveal();
 			return;
 		}
+		if (returning || !homepageWrapper?.isConnected) return;
 
 		// Prevent a one-frame flash of the "final" layout before GSAP applies initial values.
 		gsap.set(homepageWrapper, { opacity: 1 });
@@ -108,7 +151,7 @@
 <div class="waves">
 	<nav
 		bind:this={homepageWrapper}
-		inert={opening}
+		inert={opening || folding}
 		aria-label="Sections"
 		data-sveltekit-preload-code="hover"
 	>

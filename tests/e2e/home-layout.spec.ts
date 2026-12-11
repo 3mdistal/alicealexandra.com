@@ -295,9 +295,7 @@ test('fonts are served from this site', async ({ page }) => {
 });
 
 for (const name of SECTIONS) {
-	test(`the ${name} wave covers the viewport in the destination color before navigation`, async ({
-		page
-	}) => {
+	test(`the ${name} wave dips, fills the viewport and folds back home`, async ({ page }) => {
 		await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'dark' });
 		await page.setViewportSize(
 			name === 'about' || name === 'news'
@@ -313,6 +311,9 @@ for (const name of SECTIONS) {
 				if (!el.isConnected) return;
 				const box = el.getBoundingClientRect();
 				const style = getComputedStyle(el);
+				if (el.parentElement!.inert && new DOMMatrix(style.transform).m42 > innerHeight * 0.05) {
+					document.documentElement.dataset['dipped'] = 'yes';
+				}
 				if (
 					box.top + box.height * 0.28 < 0 &&
 					box.bottom >= innerHeight &&
@@ -329,8 +330,32 @@ for (const name of SECTIONS) {
 		});
 		await band.locator('a').press('Enter');
 		await expect(page.locator('.app')).toHaveAttribute('data-theme', name);
+		await expect(page.locator('html')).toHaveAttribute('data-dipped', 'yes');
 		await expect(page.locator('html')).toHaveAttribute('data-covered', color);
 		await expect(page.locator('.app')).toHaveCSS('background-color', color);
 		await expect(page.locator('.app > #content')).toHaveCSS('opacity', '1');
+		await page.evaluate((section) => {
+			function sampleReturn() {
+				const wave = document.querySelector('.homepage-section.' + section);
+				if (!wave) {
+					requestAnimationFrame(sampleReturn);
+					return;
+				}
+				const box = wave.getBoundingClientRect();
+				if (
+					box.top + box.height * 0.28 < 0 &&
+					box.bottom >= innerHeight &&
+					getComputedStyle(wave.parentElement!).opacity === '1'
+				) {
+					document.documentElement.dataset['returnColor'] = getComputedStyle(wave).backgroundColor;
+				}
+			}
+			requestAnimationFrame(sampleReturn);
+		}, name);
+		await page.goBack();
+		await expect(page.locator('html')).toHaveAttribute('data-return-color', color);
+		await expect(page.locator('nav')).not.toHaveAttribute('inert', '');
+		await expect(band).toHaveCSS('transform', 'none');
+		await expect(band.locator('a')).toHaveCSS('opacity', '1');
 	});
 }
