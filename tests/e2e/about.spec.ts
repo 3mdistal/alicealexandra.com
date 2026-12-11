@@ -1,0 +1,36 @@
+import { expect, test } from '@playwright/test';
+
+test('mobile About keeps paragraphs separate and restores illustrated links and navigation', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/about');
+	await page.getByRole('button', { name: 'Open menu' }).click();
+	await page.getByRole('button', { name: 'Close menu' }).click();
+	const question = page.getByText('If art is to be mimesis', { exact: false }).locator('..');
+	await question.scrollIntoViewIfNeeded();
+	const gaps = await question.evaluate((el) => [
+		el.getBoundingClientRect().top - el.previousElementSibling!.getBoundingClientRect().bottom,
+		el.nextElementSibling!.getBoundingClientRect().top - el.getBoundingClientRect().bottom
+	]);
+	for (const gap of gaps) expect(gap).toBeGreaterThan(16);
+	await expect(page.locator('figure img').last()).toHaveCSS('animation-name', 'none');
+	await page.locator('#connect').scrollIntoViewIfNeeded();
+	const drawings = page.locator('#connect a img');
+	await expect(drawings).toHaveCount(4);
+	for (const drawing of await drawings.all())
+		await expect(drawing).toHaveAttribute('alt', /illustrat|painted/i);
+});
+
+test('paintings animate as they enter while prose stays visible', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.goto('/about');
+	const painting = page.locator('figure').last();
+	await expect(painting).not.toHaveClass(/entered/);
+	await painting.scrollIntoViewIfNeeded();
+	await expect(painting).toHaveClass(/entered/);
+	await expect(painting.locator('img')).not.toHaveCSS('animation-name', 'none');
+	await expect(painting.locator('img')).toHaveCSS('border-radius', '24px');
+	await expect(page.locator('article').last().locator('p').first()).toHaveCSS('opacity', '1');
+});
