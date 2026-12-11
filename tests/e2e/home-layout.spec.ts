@@ -27,7 +27,9 @@ const VIEWPORTS: Array<[number, number]> = [
 	[844, 390],
 	[740, 360],
 	[667, 375],
-	[2560, 1440]
+	[2560, 1440],
+	[3440, 1440],
+	[5120, 1440]
 ];
 
 async function settledHomepage(page: Page, width: number, height: number) {
@@ -92,6 +94,29 @@ for (const [width, height] of VIEWPORTS) {
 		}
 	});
 }
+
+test('wave depth adapts to the canvas while the middle aspect ratios stay stable', async ({
+	page
+}) => {
+	await settledHomepage(page, 1024, 1366);
+	async function checkDepth(width: number, height: number, expected: number) {
+		await page.setViewportSize({ width, height });
+		await expect
+			.poll(() =>
+				page.locator('nav').evaluate((nav) => {
+					const studio = nav.querySelector('.homepage-section.studio')!;
+					return studio.getBoundingClientRect().height / nav.getBoundingClientRect().height;
+				})
+			)
+			.toBeCloseTo(expected);
+	}
+
+	await checkDepth(1024, 1366, 0.68);
+	await checkDepth(1440, 900, 1);
+	await checkDepth(3440, 1440, 1.165);
+	await checkDepth(5120, 1440, 1.17);
+	await checkDepth(1920, 1080, 1);
+});
 
 test('resizing and enlarged text keep every section reachable on a short screen', async ({
 	page
