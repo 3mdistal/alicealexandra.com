@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { illustrationEntrance } from '#lib/styles/motion.ts';
 	import { spring } from '#lib/styles/spring.ts';
 	import { prefersReducedMotion } from '#lib/accessibility/prefers-reduced-motion.ts';
 	import { IMAGE_DOMAIN } from '#lib/utils/images.ts';
@@ -20,18 +21,7 @@
 			observer.disconnect();
 			if ($prefersReducedMotion || container.matches(':focus-within')) return;
 			Array.from(container.children).forEach((item, index) => {
-				item.animate(
-					[
-						{ transform: 'translateY(48px) scale(0.8)', opacity: 0 },
-						{ transform: 'none', opacity: 1 }
-					],
-					{
-						easing: spring,
-						duration: 1200,
-						delay: index * 90,
-						fill: 'backwards'
-					}
-				);
+				item.animate(...illustrationEntrance(index));
 			});
 		});
 		observer.observe(container);

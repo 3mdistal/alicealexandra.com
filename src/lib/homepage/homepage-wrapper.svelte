@@ -10,10 +10,13 @@
 	import { getTheme } from '#lib/theme/route-theme.ts';
 	import { get } from 'svelte/store';
 
-	import { spring } from '#lib/styles/spring.ts';
-
-	// The bands spring in as the CSS title intro finishes, measured from when that intro began.
-	const BANDS_START_MS = 1000;
+	import {
+		springLift,
+		waveArrival,
+		waveDeparture,
+		waveDip,
+		waveTiming
+	} from '#lib/styles/motion.ts';
 
 	let homepageWrapper: HTMLElement;
 
@@ -45,30 +48,15 @@
 			};
 		}
 		Array.from(homepageWrapper.children).forEach((band, index) => {
-			const start = delay + index * 100;
+			const start = delay + index * waveTiming.stagger;
+			const cover = band === returning ? fullScreen(returning) : undefined;
+			band.animate(...waveArrival(start, cover));
 			if (band === returning) {
-				const compressed = 'translateY(0px) scaleY(0.62)';
-				band.animate(
-					[
-						{ transform: fullScreen(returning), easing: 'cubic-bezier(0.52, 0, 0.45, 1)' },
-						{ transform: compressed, offset: start / (start + 2000), easing: spring },
-						{ transform: 'translateY(0px) scaleY(1)' }
-					],
-					start + 2000
-				);
 				band.querySelector('a')?.animate([{ opacity: 0 }, { opacity: 1 }], {
 					delay: start,
-					duration: 250,
+					duration: waveTiming.label,
 					fill: 'backwards'
 				});
-			} else {
-				band.animate(
-					[
-						{ transform: 'scaleY(0.3)', opacity: 0 },
-						{ transform: 'scaleY(1)', opacity: 1 }
-					],
-					{ duration: 2000, delay: start, easing: spring, fill: 'backwards' }
-				);
 			}
 		});
 	}
@@ -102,23 +90,9 @@
 			const { transform, translate, opacity } = style;
 			for (const animation of band.getAnimations()) animation.cancel();
 
-			// The hover springs back independently while the stack sinks, as on
-			// the original homepage. Keep the pause, then accelerate into the page.
-			band.animate([{ translate }, { translate: 'none' }], { duration: 2000, easing: spring });
-			const end = i === index ? cover : i > index ? 'translateY(100vh)' : 'translateY(10vh)';
-			return band.animate(
-				[
-					{ transform, opacity, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-					{
-						transform: 'translateY(10vh)',
-						opacity: 1,
-						offset: 0.54,
-						easing: 'cubic-bezier(0.68, 0, 0.66, 0.95)'
-					},
-					{ transform: end, opacity: 1 }
-				],
-				{ duration: 940, fill: 'forwards' }
-			);
+			band.animate(...springLift(translate, 'none'));
+			const end = i === index ? cover : i > index ? 'translateY(100vh)' : waveDip;
+			return band.animate(...waveDeparture({ transform, opacity }, end));
 		});
 		await Promise.all(animations.map((animation) => animation.finished));
 	});
@@ -136,8 +110,8 @@
 		const source = from && getTheme(from.url.pathname);
 		const returning =
 			source && homepageWrapper.querySelector<HTMLElement>('.homepage-section.' + source);
-		if (returning) springIn(320, returning);
-		else springIn(Math.max(100, introStart + BANDS_START_MS - performance.now()));
+		if (returning) springIn(waveTiming.return, returning);
+		else springIn(Math.max(100, introStart + waveTiming.intro - performance.now()));
 	});
 </script>
 
