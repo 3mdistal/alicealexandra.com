@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { spring } from '#lib/styles/spring.ts';
+	import { prefersReducedMotion } from '#lib/accessibility/prefers-reduced-motion.ts';
 	import { IMAGE_DOMAIN } from '#lib/utils/images.ts';
 	import OptimizedImage from '#lib/components/ui/optimized-image.svelte';
 
@@ -10,14 +12,30 @@
 
 	let container: HTMLDivElement;
 
-	function assignIndex() {
-		Array.from(container.children).forEach((child, index) => {
-			(child as HTMLElement).style.setProperty('--index', index.toString());
-		});
-	}
-
 	onMount(() => {
-		assignIndex();
+		container.style.setProperty('--social-spring', spring);
+		if ($prefersReducedMotion || !('IntersectionObserver' in window)) return;
+		const observer = new IntersectionObserver(([entry]) => {
+			if (!entry?.isIntersecting) return;
+			observer.disconnect();
+			if ($prefersReducedMotion || container.matches(':focus-within')) return;
+			Array.from(container.children).forEach((item, index) => {
+				item.animate(
+					[
+						{ transform: 'translateY(48px) scale(0.8)', opacity: 0 },
+						{ transform: 'none', opacity: 1 }
+					],
+					{
+						easing: spring,
+						duration: 1200,
+						delay: index * 90,
+						fill: 'backwards'
+					}
+				);
+			});
+		});
+		observer.observe(container);
+		return () => observer.disconnect();
 	});
 </script>
 
@@ -78,7 +96,7 @@
 
 <style>
 	#container :global(img) {
-		transition: transform 0.5s cubic-bezier(0.43, -0.74, 0.43, 2);
+		transition: transform 900ms var(--social-spring, var(--ease-standard));
 		object-fit: contain;
 	}
 
@@ -86,38 +104,16 @@
 		filter: none;
 	}
 
-	a:hover :global(img) {
+	a:is(:hover, :focus-visible) :global(img) {
 		transform: scale(1.1);
 	}
 
 	#container {
-		--stagger-delay: 0.1s;
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 
 		@media screen and (min-width: 768px) {
 			grid-template-columns: repeat(4, minmax(0, 1fr));
-		}
-	}
-
-	#container > div:where(#container > div) {
-		opacity: 0;
-	}
-
-	/* --index assigned in script */
-	#container > div {
-		animation: popIn 0.5s forwards;
-		animation-delay: calc(var(--index) * var(--stagger-delay));
-	}
-
-	@keyframes popIn {
-		0% {
-			transform: translateY(100px);
-			opacity: 0;
-		}
-		100% {
-			transform: translateY(0);
-			opacity: 1;
 		}
 	}
 </style>

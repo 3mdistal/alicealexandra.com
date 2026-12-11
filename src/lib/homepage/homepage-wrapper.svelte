@@ -10,13 +10,12 @@
 	import { getTheme } from '#lib/theme/route-theme.ts';
 	import { get } from 'svelte/store';
 
-	type Gsap = typeof import('gsap').gsap;
+	import { spring } from '#lib/styles/spring.ts';
 
 	// The bands spring in as the CSS title intro finishes, measured from when that intro began.
 	const BANDS_START_MS = 1000;
 
 	let homepageWrapper: HTMLElement;
-	let gsap: Gsap | null = null;
 
 	function introStartedAt(): number {
 		const mountedAt = performance.now();
@@ -32,16 +31,22 @@
 	}
 
 	function springIn(introStart: number) {
-		if (!gsap) return;
-		const delay = Math.max(0.1, (introStart + BANDS_START_MS - performance.now()) / 1000);
-		gsap.to(homepageWrapper.children, {
-			scaleY: 1,
-			opacity: 1,
-			ease: 'elastic',
-			duration: 2,
-			delay,
-			stagger: 0.1,
-			onStart: reveal
+		const delay = Math.max(100, introStart + BANDS_START_MS - performance.now());
+		reveal();
+		homepageWrapper.animate([{ pointerEvents: 'none' }, { pointerEvents: 'none' }], delay);
+		Array.from(homepageWrapper.children).forEach((band, index) => {
+			band.animate(
+				[
+					{ transform: 'scaleY(0.3)', opacity: 0 },
+					{ transform: 'scaleY(1)', opacity: 1 }
+				],
+				{
+					duration: 2000,
+					delay: delay + index * 100,
+					easing: spring,
+					fill: 'backwards'
+				}
+			);
 		});
 	}
 
@@ -50,62 +55,84 @@
 
 	// Both directions use the same full-screen pose, measured before any anticipation.
 	function fullScreen(selected: HTMLElement) {
-		const bounds = selected.getBoundingClientRect();
-		const center = bounds.top + bounds.height / 2 - Number(gsap?.getProperty(selected, 'y') ?? 0);
+		const center =
+			homepageWrapper.getBoundingClientRect().top + selected.offsetTop + selected.offsetHeight / 2;
 		// The deepest curve occupies less than 30% of its box. Stretch the band from
 		// -70vh to 130vh so even that trough clears the top edge.
 		const height = window.innerHeight;
-		return { y: height * 0.3 - center, scaleY: (2 * height) / selected.offsetHeight, opacity: 1 };
+		return `translateY(${height * 0.3 - center}px) scaleY(${(2 * height) / selected.offsetHeight})`;
 	}
 
 	// Wait for route data before moving. SvelteKit swaps pages once the wave covers the screen.
 	onNavigate(async ({ to, type }) => {
-		if (!gsap || !to || opening || get(prefersReducedMotion) || type === 'popstate') return;
+		if (!to || opening || get(prefersReducedMotion) || type === 'popstate') return;
 		const bands = Array.from(homepageWrapper.children);
 		const selected = bands.find((band) => band.querySelector('a')?.pathname === to.url.pathname);
 		if (!(selected instanceof HTMLElement)) return;
 
 		opening = true;
 		reveal();
-		gsap.killTweensOf(bands);
 		const cover = fullScreen(selected);
-		const timeline = gsap.timeline();
-		// Press the whole stack down together, including the lifted hover target.
-		timeline.to(bands, {
-			y: Math.min(window.innerHeight * 0.1, 80),
-			duration: 0.22,
-			ease: 'power3.out'
-		});
-		timeline.addLabel('rise');
-		timeline.to(selected, { ...cover, duration: 0.6, ease: 'power2.inOut' }, 'rise');
-		const foreground = bands.slice(bands.indexOf(selected) + 1);
-		if (foreground.length) {
-			timeline.to(
-				foreground,
-				{ y: window.innerHeight, duration: 0.6, ease: 'power2.inOut' },
-				'rise'
+		const dip = Math.min(window.innerHeight * 0.1, 80);
+		const index = bands.indexOf(selected);
+		const animations = bands.map((band, i) => {
+			// Pick up a hover or an unfinished entrance exactly where it is.
+			const style = getComputedStyle(band);
+			const start = {
+				transform: style.transform,
+				translate: style.translate,
+				opacity: style.opacity
+			};
+			for (const animation of band.getAnimations()) animation.cancel();
+			const end = i === index ? cover : i > index ? 'translateY(100vh)' : 'translateY(0px)';
+			return band.animate(
+				[
+					{ ...start, easing: 'cubic-bezier(0.28, 0.8, 0.35, 1.5)' },
+					{
+						transform: `translateY(${dip}px)`,
+						translate: 'none',
+						opacity: 1,
+						offset: 0.32,
+						easing: 'cubic-bezier(0.5, 0, 0.15, 1.13)'
+					},
+					{ transform: end, translate: 'none', opacity: 1 }
+				],
+				{ duration: 820, fill: 'forwards' }
 			);
-		}
-		await timeline;
+		});
+		await Promise.all(animations.map((animation) => animation.finished));
 	});
 
 	function returnHome(selected: HTMLElement) {
-		const { y, scaleY } = fullScreen(selected);
-		const timing = { duration: 650, easing: 'cubic-bezier(0.22, 0.8, 0.25, 1)' };
+		// Land on the same beat and rebound together to keep the label gaps intact.
+		const bounce = Math.min(42, window.innerHeight * 0.055);
+		function land(band: Element, start: string) {
+			const shift = (amount: number) => `translateY(${amount * bounce}px)`;
+			return band.animate(
+				[
+					{ transform: start, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' },
+					{ transform: shift(1), offset: 0.5, easing: 'ease-in-out' },
+					{ transform: shift(-0.36), offset: 0.72, easing: 'ease-in-out' },
+					{ transform: shift(0.1), offset: 0.88, easing: 'ease-in-out' },
+					{ transform: 'none' }
+				],
+				850
+			);
+		}
 		folding = true;
-		const fold = selected.animate(
-			[{ transform: `translateY(${y}px) scaleY(${scaleY})` }, { transform: 'none' }],
-			timing
-		);
+		const fold = land(selected, fullScreen(selected));
 		fold.onfinish = fold.oncancel = () => {
 			folding = false;
 		};
 		for (let band = selected.nextElementSibling; band; band = band.nextElementSibling) {
-			band.animate([{ transform: 'translateY(100vh)' }, { transform: 'none' }], timing);
+			land(band, 'translateY(100vh)');
+		}
+		for (let band = selected.previousElementSibling; band; band = band.previousElementSibling) {
+			land(band, 'none');
 		}
 		for (const link of homepageWrapper.querySelectorAll('a')) {
 			link.animate([{ opacity: 0 }, { opacity: 1 }], {
-				delay: 250,
+				delay: 390,
 				duration: 300,
 				fill: 'backwards'
 			});
@@ -114,7 +141,7 @@
 	}
 
 	let started = false;
-	afterNavigate(async ({ from }) => {
+	afterNavigate(({ from }) => {
 		if (started) return;
 		started = true;
 		const introStart = introStartedAt();
@@ -123,28 +150,11 @@
 			return;
 		}
 
-		// Restore the wave before first paint, even on a direct visit to a subpage
-		// where the homepage animation library hasn't loaded yet.
 		const source = from && getTheme(from.url.pathname);
 		const returning =
 			source && homepageWrapper.querySelector<HTMLElement>('.homepage-section.' + source);
 		if (returning) returnHome(returning);
-		try {
-			gsap = (await import('gsap')).gsap;
-		} catch {
-			reveal();
-			return;
-		}
-		if (returning || !homepageWrapper?.isConnected) return;
-
-		// Prevent a one-frame flash of the "final" layout before GSAP applies initial values.
-		gsap.set(homepageWrapper, { opacity: 1 });
-		gsap.set(homepageWrapper.children, {
-			scaleY: 0.3,
-			opacity: 0
-		});
-
-		springIn(introStart);
+		else springIn(introStart);
 	});
 </script>
 
@@ -156,7 +166,7 @@
 		data-sveltekit-preload-code="hover"
 	>
 		{#each $names as name}
-			<HomepageSection {name} {opening} {gsap} />
+			<HomepageSection {name} {opening} />
 		{/each}
 	</nav>
 </div>

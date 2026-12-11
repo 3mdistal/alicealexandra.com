@@ -60,3 +60,27 @@ for (const colorScheme of ['dark', 'light'] as const) {
 		else expect(paper).toBeGreaterThan(hero);
 	});
 }
+
+test('social drawings spring in once as the reader reaches them', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.goto('/about');
+	const drawings = page.locator('#connect #container > div');
+	await expect(drawings).toHaveCount(4);
+	expect(
+		await drawings.evaluateAll((items) => items.flatMap((item) => item.getAnimations()))
+	).toHaveLength(0);
+	await page.locator('#connect').scrollIntoViewIfNeeded();
+	await page.waitForFunction(
+		() => document.querySelector('#connect #container > div')?.getAnimations().length
+	);
+	const delays = await drawings.evaluateAll((items) =>
+		items.map((item) => item.getAnimations()[0]!.effect!.getTiming().delay)
+	);
+	expect(delays).toEqual([0, 90, 180, 270]);
+	await drawings.evaluateAll((items) => items.forEach((item) => item.getAnimations()[0]!.finish()));
+	await page.evaluate(() => window.scrollTo(0, 0));
+	await page.locator('#connect').scrollIntoViewIfNeeded();
+	expect(
+		await drawings.evaluateAll((items) => items.flatMap((item) => item.getAnimations()))
+	).toHaveLength(0);
+});

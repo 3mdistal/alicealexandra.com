@@ -2,17 +2,23 @@
 	import { prefersReducedMotion } from '#lib/accessibility/prefers-reduced-motion.ts';
 	import { goto } from '$app/navigation';
 
-	type Gsap = typeof import('gsap').gsap;
+	import { spring } from '#lib/styles/spring.ts';
 
 	export let name: 'about' | 'studio' | 'career' | 'blog' | 'news';
 	export let opening: boolean;
 
-	export let gsap: Gsap | null;
+	let hover: Animation | undefined;
 	let section: HTMLElement;
 
 	function ease(yPos: number) {
-		if (!gsap || $prefersReducedMotion) return;
-		gsap.to(section, { y: yPos, ease: 'elastic.out', duration: 2 });
+		if ($prefersReducedMotion) return;
+		const current = getComputedStyle(section).translate;
+		hover?.cancel();
+		hover = section.animate([{ translate: current }, { translate: `0px ${yPos}px` }], {
+			duration: 2000,
+			easing: spring,
+			fill: 'forwards'
+		});
 	}
 
 	function lift() {

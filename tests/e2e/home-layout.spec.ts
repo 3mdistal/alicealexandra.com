@@ -359,3 +359,28 @@ for (const name of SECTIONS) {
 		await expect(band.locator('a')).toHaveCSS('opacity', '1');
 	});
 }
+
+test('native intro and hover preserve the elastic overshoot and recoil', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.goto('/');
+	const wave = page.locator('.homepage-section.studio');
+	await expect(page.locator('nav')).toHaveCSS('opacity', '1');
+	const samples = await wave.evaluate((el) => {
+		const intro = el.getAnimations()[0]!;
+		intro.pause();
+		const delay = intro.effect!.getTiming().delay ?? 0;
+		el.dispatchEvent(new MouseEvent('mouseenter'));
+		const lift = el.getAnimations().find((animation) => animation !== intro)!;
+		lift.pause();
+		return [300, 600].map((time) => {
+			intro.currentTime = delay + time;
+			lift.currentTime = time;
+			const style = getComputedStyle(el);
+			return [new DOMMatrix(style.transform).m22, parseFloat(style.translate.split(' ')[1]!)];
+		});
+	});
+	expect(samples[0]![0]).toBeCloseTo(1.2475, 3);
+	expect(samples[0]![1]).toBeCloseTo(-40.61, 1);
+	expect(samples[1]![0]).toBeCloseTo(0.9125, 3);
+	expect(samples[1]![1]).toBeCloseTo(-26.25, 1);
+});
