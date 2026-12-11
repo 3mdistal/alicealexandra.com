@@ -4,6 +4,7 @@
 
 <script lang="ts">
 	import HomepageSection from '#lib/homepage/homepage-section.svelte';
+	import { onNavigate } from '$app/navigation';
 	import { names } from '../stores';
 	import { prefersReducedMotion } from '#lib/accessibility/prefers-reduced-motion.ts';
 	import { onMount } from 'svelte';
@@ -44,12 +45,39 @@
 		});
 	}
 
-	function transitionOutWrapper() {
-		if (!gsap || get(prefersReducedMotion)) return;
-		const tl = gsap.timeline();
-		tl.to(homepageWrapper, { y: '10vh', ease: 'power4.out' });
-		tl.to(homepageWrapper, { opacity: 0, delay: 0.15 });
-	}
+	let opening = false;
+
+	// Wait for route data before moving. SvelteKit swaps pages once the wave covers the screen.
+	onNavigate(async ({ to, type }) => {
+		if (!gsap || !to || opening || get(prefersReducedMotion) || type === 'popstate') return;
+		const bands = Array.from(homepageWrapper.children);
+		const selected = bands.find((band) => band.querySelector('a')?.pathname === to.url.pathname);
+		if (!(selected instanceof HTMLElement)) return;
+
+		opening = true;
+		reveal();
+		gsap.killTweensOf(bands);
+		const bounds = selected.getBoundingClientRect();
+		const center = bounds.top + bounds.height / 2 - Number(gsap.getProperty(selected, 'y'));
+		// The deepest curve occupies less than 30% of its box. Stretch the band from
+		// -70vh to 130vh so even that trough clears the top edge.
+		const height = window.innerHeight;
+		const timeline = gsap.timeline({ defaults: { duration: 0.6, ease: 'power2.inOut' } });
+		timeline.to(
+			selected,
+			{
+				y: height * 0.3 - center,
+				scaleY: (2 * height) / selected.offsetHeight,
+				opacity: 1
+			},
+			0
+		);
+		const foreground = bands.slice(bands.indexOf(selected) + 1);
+		if (foreground.length) {
+			timeline.to(foreground, { y: height }, 0);
+		}
+		await timeline;
+	});
 
 	onMount(async () => {
 		const introStart = introStartedAt();
@@ -78,9 +106,14 @@
 </script>
 
 <div class="waves">
-	<nav bind:this={homepageWrapper} aria-label="Sections" data-sveltekit-preload-code="hover">
+	<nav
+		bind:this={homepageWrapper}
+		inert={opening}
+		aria-label="Sections"
+		data-sveltekit-preload-code="hover"
+	>
 		{#each $names as name}
-			<HomepageSection {name} {transitionOutWrapper} />
+			<HomepageSection {name} {opening} {gsap} />
 		{/each}
 	</nav>
 </div>

@@ -1,53 +1,10 @@
-<script lang="ts">
-	import { fade } from 'svelte/transition';
-	import { cubicIn } from 'svelte/easing';
-	import { prefersReducedMotion } from '#lib/accessibility/prefers-reduced-motion.ts';
-	import { get } from 'svelte/store';
-	import { pageState } from '#lib/stores.ts';
-
-	function reducedMotionEnabled(): boolean {
-		return get(prefersReducedMotion);
-	}
-
-	function flyRotate(_node: Element, { duration = 500, x = -400, rotation = -360 } = {}) {
-		return {
-			duration,
-			css: (t: number) => {
-				const eased = cubicIn(t);
-
-				return `
-					transform: translateX(${(1 - eased) * x}%) rotate(${(1 - eased) * rotation}deg);
-					opacity: ${eased};
-				`;
-			}
-		};
-	}
-</script>
-
-{#if $pageState === 'home'}
-	<header class="site-header-container">
-		<img
-			src="/images/logos/logo.svg"
-			alt=""
-			width="192"
-			height="192"
-			class="logo"
-			out:flyRotate={{
-				duration: reducedMotionEnabled() ? 1 : 750,
-				x: reducedMotionEnabled() ? 0 : -400,
-				rotation: reducedMotionEnabled() ? 0 : -360 * 1.5
-			}}
-		/>
-		<div>
-			<h1 class="site-title" out:fade={{ duration: reducedMotionEnabled() ? 1 : 500 }}>
-				tempo immaterial
-			</h1>
-			<p class="subtitle" out:fade={{ duration: reducedMotionEnabled() ? 1 : 500 }}>
-				work by alice alexandra moore
-			</p>
-		</div>
-	</header>
-{/if}
+<header class="site-header-container">
+	<img src="/images/logos/logo.svg" alt="" width="192" height="192" class="logo" />
+	<div>
+		<h1 class="site-title">tempo immaterial</h1>
+		<p class="subtitle">work by alice alexandra moore</p>
+	</div>
+</header>
 
 <style>
 	/* The intro runs in CSS so it starts with the first paint rather than after scripts load. */

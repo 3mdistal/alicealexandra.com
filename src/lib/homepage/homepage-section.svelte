@@ -1,86 +1,45 @@
 <script lang="ts">
-	import { pageState } from '#lib/stores.ts';
 	import { prefersReducedMotion } from '#lib/accessibility/prefers-reduced-motion.ts';
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
 
 	type Gsap = typeof import('gsap').gsap;
 
 	export let name: 'about' | 'studio' | 'career' | 'blog' | 'news';
-	export let transitionOutWrapper: () => void;
+	export let opening: boolean;
 
+	export let gsap: Gsap | null;
 	let section: HTMLElement;
-	let hover = true;
-	let gsap: Gsap | null = null;
-	let hasActivated = false;
-
-	onMount(async () => {
-		const mod = await import('gsap');
-		gsap = mod.gsap;
-	});
 
 	function ease(yPos: number) {
 		if (!gsap || $prefersReducedMotion) return;
 		gsap.to(section, { y: yPos, ease: 'elastic.out', duration: 2 });
 	}
 
-	function animateOut() {
-		if ($prefersReducedMotion || !gsap) {
-			navigate();
-			return;
-		}
-
-		const tl = gsap.timeline({ onComplete: navigate });
-		tl.to(section, {
-			y: '-50vh',
-			delay: 0.25,
-			ease: 'power4.in',
-			duration: 0.75
-		});
-	}
-
 	function lift() {
-		if (hover) ease(-30);
+		if (!opening) ease(-30);
 	}
 
 	function settle() {
-		if (hover) ease(0);
+		if (!opening) ease(0);
 	}
 
 	function handleFocus(event: FocusEvent) {
 		if ((event.currentTarget as HTMLElement).matches(':focus-visible')) lift();
 	}
 
-	function navigate() {
-		goto(name);
-	}
-
-	// Plain primary clicks animate; anything else (new tab, context menu) stays native.
-	function isPlainClick(event: MouseEvent) {
-		return (
-			event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
-		);
-	}
-
-	function handleLinkClick(event: MouseEvent) {
-		if (!isPlainClick(event)) return;
-		event.preventDefault();
-		activate();
-	}
-
 	function handleBandClick(event: MouseEvent) {
-		if (!isPlainClick(event)) return;
-		activate();
-	}
-
-	function activate() {
-		if (hasActivated) return;
-		hasActivated = true;
-		pageState.set(name);
-		hover = false;
-		ease(0);
-		animateOut();
-		transitionOutWrapper();
+		// Let SvelteKit handle links, including keyboard activation and new tabs.
+		if (
+			event.target !== section ||
+			opening ||
+			event.button !== 0 ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey
+		)
+			return;
+		goto('/' + name);
 	}
 </script>
 
@@ -88,19 +47,14 @@
 <!-- svelte-ignore a11y-click-events-have-key-events -->
 <div
 	class="homepage-section {name}"
+	class:opening
 	bind:this={section}
 	on:mouseenter={lift}
 	on:mouseleave={settle}
 	on:click={handleBandClick}
 	role="presentation"
 >
-	<a
-		href={name}
-		class="homepage-section-link {name}"
-		on:click={handleLinkClick}
-		on:focus={handleFocus}
-		on:blur={settle}
-	>
+	<a href={name} class="homepage-section-link {name}" on:focus={handleFocus} on:blur={settle}>
 		{name}
 	</a>
 </div>
@@ -118,14 +72,19 @@
 		color: var(--home-section-label);
 	}
 
-	.homepage-section:hover {
+	.homepage-section:not(.opening):hover {
 		filter: brightness(0.95) hue-rotate(5deg) saturate(1.5);
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.homepage-section:hover {
+		.homepage-section:not(.opening):hover {
 			filter: none;
 		}
+	}
+
+	.opening .homepage-section-link {
+		opacity: 0;
+		transition: opacity var(--duration-fast) var(--ease-standard);
 	}
 
 	.homepage-section-link {

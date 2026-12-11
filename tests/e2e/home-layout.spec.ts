@@ -293,3 +293,44 @@ test('fonts are served from this site', async ({ page }) => {
 	expect(thirdParty).toEqual([]);
 	expect(await page.evaluate(() => document.fonts.check('300 16px Spectral'))).toBe(true);
 });
+
+for (const name of SECTIONS) {
+	test(`the ${name} wave covers the viewport in the destination color before navigation`, async ({
+		page
+	}) => {
+		await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'dark' });
+		await page.setViewportSize(
+			name === 'about' || name === 'news'
+				? { width: 390, height: 844 }
+				: { width: 1280, height: 720 }
+		);
+		await page.goto('/');
+		await expect(page.locator('nav')).toHaveCSS('pointer-events', 'auto');
+		const band = page.locator('.homepage-section.' + name);
+		const color = await band.evaluate((el) => {
+			// Sample the outgoing page while it is still painted, even on a quick route swap.
+			function sample() {
+				if (!el.isConnected) return;
+				const box = el.getBoundingClientRect();
+				const style = getComputedStyle(el);
+				if (
+					box.top + box.height * 0.28 < 0 &&
+					box.bottom >= innerHeight &&
+					Number(style.opacity) > 0.99 &&
+					style.filter === 'none' &&
+					getComputedStyle(el.parentElement!).opacity === '1'
+				) {
+					document.documentElement.dataset['covered'] = style.backgroundColor;
+				}
+				requestAnimationFrame(sample);
+			}
+			sample();
+			return getComputedStyle(el).backgroundColor;
+		});
+		await band.locator('a').press('Enter');
+		await expect(page.locator('.app')).toHaveAttribute('data-theme', name);
+		await expect(page.locator('html')).toHaveAttribute('data-covered', color);
+		await expect(page.locator('.app')).toHaveCSS('background-color', color);
+		await expect(page.locator('.app > #content')).toHaveCSS('opacity', '1');
+	});
+}

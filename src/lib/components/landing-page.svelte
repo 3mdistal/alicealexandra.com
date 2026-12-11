@@ -1,8 +1,7 @@
 <script lang="ts">
 	import gsap from 'gsap';
 	import { onMount } from 'svelte';
-	import { onDestroy } from 'svelte';
-	import { pageState } from '../stores';
+
 	import OptimizedImage from '#lib/components/ui/optimized-image.svelte';
 
 	export let src = '';
@@ -36,10 +35,6 @@
 
 	onMount(() => {
 		transitionIn();
-	});
-
-	onDestroy(() => {
-		pageState.set('home');
 	});
 </script>
 
