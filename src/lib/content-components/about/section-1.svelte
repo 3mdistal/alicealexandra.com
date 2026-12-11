@@ -6,7 +6,7 @@
 
 <p>
 	If you're a creative like me, you might understand the urge to combine all your work, to try to
-	make sense of it in one central hub. That, in essence, is what *Tempo Immaterial* is about.
+	make sense of it in one central hub. That, in essence, is what <em>Tempo Immaterial</em> is about.
 </p>
 
 <p>

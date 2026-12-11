@@ -67,6 +67,7 @@
 
 [data-theme='about'] {
 	--color-bg: var(--color-mauve-400);
+	--color-reading-bg: color-mix(in srgb, var(--color-surface) 75%, var(--color-bg));
 	--color-surface: var(--color-neutral-0);
 	--color-surface-muted: var(--color-neutral-100);
 	--color-text: var(--color-neutral-900);
@@ -225,6 +226,7 @@
 
 	[data-theme='about'] {
 		--color-bg: var(--color-mauve-700);
+		--color-reading-bg: color-mix(in srgb, var(--color-bg) 78%, var(--color-neutral-950));
 		--color-surface: color-mix(in srgb, var(--color-bg) 92%, var(--color-neutral-0));
 		--color-surface-muted: color-mix(in srgb, var(--color-bg) 88%, var(--color-neutral-0));
 		--color-text: var(--color-neutral-100);
