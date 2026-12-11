@@ -99,15 +99,12 @@
 
 <style>
 	main {
-		--paper: color-mix(in srgb, var(--color-surface) 75%, var(--color-bg));
 		--edge: max(7vw, (100% - 1420px)/2);
 		--gutter: clamp(var(--space-24), 8vw, var(--space-48));
 		--half-gutter: calc(var(--gutter) / 2);
-		--hero-gap: clamp(var(--space-20), 6vw, var(--space-128));
 		--intro-width: min(39vw, 580px);
-		--title-max: 6.625rem;
 		margin: auto;
-		background: var(--paper);
+		background: var(--color-reading-bg);
 		max-width: 1920px;
 		font-size: clamp(var(--font-size-18), 1.45vw, var(--font-size-24));
 		line-height: 1.65;
@@ -135,8 +132,8 @@
 		letter-spacing: -0.035em;
 	}
 	h1 {
-		margin: var(--hero-gap) var(--edge) 0;
-		font-size: clamp(var(--font-size-32), 12vw, var(--font-size-72));
+		margin: var(--landing-hero-gap) var(--edge) 0;
+		font-size: var(--landing-title-size);
 	}
 	.hand {
 		position: relative;
@@ -148,18 +145,18 @@
 		position: relative;
 		z-index: -1;
 		margin-top: calc(-1 * var(--gutter));
-		background: var(--paper);
+		background: var(--color-reading-bg);
 		height: var(--gutter);
 	}
 	.tide svg {
 		position: absolute;
-		bottom: calc(100% - 1px);
-		fill: var(--paper);
+		bottom: calc(100% - var(--landing-wave-overlap));
+		fill: var(--color-reading-bg);
 		width: 100%;
-		height: 16vw;
+		height: var(--landing-wave-height);
 	}
 	section p {
-		background: var(--paper);
+		background: var(--color-reading-bg);
 		padding: var(--half-gutter) var(--gutter) var(--gutter);
 		font-size: clamp(var(--font-size-18), 4.9vw, var(--font-size-24));
 		line-height: 1.55;
@@ -227,8 +224,8 @@
 			grid-template-rows: auto auto 1fr;
 			grid-template-columns: minmax(0, 1fr);
 
-			padding-top: calc(var(--hero-gap) / 2);
-			min-height: calc(var(--art) + var(--hero-gap) / 2);
+			padding-top: calc(var(--landing-hero-gap) / 2);
+			min-height: calc(var(--art) + var(--landing-hero-gap) / 2);
 		}
 		.hand {
 			position: absolute;
@@ -239,19 +236,15 @@
 		}
 		h1 {
 			margin: 0 0 0 var(--edge);
-			padding: var(--hero-gap) 0;
-			font-size: min(6.75vw, var(--title-max));
+			padding: var(--landing-hero-gap) 0;
 		}
 		.tide {
 			margin: 0;
 			height: 0;
 		}
-		.tide svg {
-			height: min(8vw, 132px);
-		}
 		section p {
-			padding: calc(var(--hero-gap) / 4) calc(100% - var(--edge) - var(--intro-width))
-				var(--hero-gap) var(--edge);
+			padding: calc(var(--landing-hero-gap) / 4) calc(100% - var(--edge) - var(--intro-width))
+				var(--landing-hero-gap) var(--edge);
 			font-size: clamp(var(--font-size-18), 1.65vw, var(--font-size-24));
 		}
 		article {

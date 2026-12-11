@@ -1,4 +1,10 @@
 :root {
+	/* Illustrated landing pages pair a stacked mobile title with a shallower split layout. */
+	--landing-title-size: clamp(var(--font-size-32), 12vw, var(--font-size-72));
+	--landing-hero-gap: clamp(var(--space-20), 6vw, var(--space-128));
+	--landing-wave-height: 16vw;
+	--landing-wave-overlap: 1px;
+
 	--ui-control-border-width: 1px;
 	--ui-control-radius: var(--radius-12);
 	--ui-control-gap: var(--space-8);
@@ -20,4 +26,11 @@
 	/* Pulls a full-width section out of the centered column. With `left: 50%`, `right: 50%` and
 	   `width: 100vw`, a negative margin of half the window on each side spans the whole window. */
 	--layout-full-bleed-margin: -50vw;
+}
+
+@media (min-width: 620px) {
+	:root {
+		--landing-title-size: min(6.75vw, 6.625rem);
+		--landing-wave-height: min(8vw, 132px);
+	}
 }

@@ -34,3 +34,29 @@ test('paintings animate as they enter while prose stays visible', async ({ page 
 	await expect(painting.locator('img')).toHaveCSS('border-radius', '24px');
 	await expect(page.locator('article').last().locator('p').first()).toHaveCSS('opacity', '1');
 });
+
+for (const colorScheme of ['dark', 'light'] as const) {
+	test(`About continues the homepage wave into a distinct ${colorScheme} reading area`, async ({
+		page
+	}) => {
+		await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+		await page.goto('/');
+		const wave = await page
+			.locator('.homepage-section.about')
+			.evaluate((el) => getComputedStyle(el).backgroundColor);
+		await page.goto('/about');
+		await expect(page.locator('.opening')).toHaveCSS('background-color', wave);
+		const [hero, paper] = await page.evaluate(() => {
+			const ctx = document.createElement('canvas').getContext('2d')!;
+			function brightness(selector: string) {
+				ctx.fillStyle = getComputedStyle(document.querySelector(selector)!).backgroundColor;
+				ctx.fillRect(0, 0, 1, 1);
+				const rgb = ctx.getImageData(0, 0, 1, 1).data;
+				return 0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]!;
+			}
+			return [brightness('.opening'), brightness('main')] as const;
+		});
+		if (colorScheme === 'dark') expect(paper).toBeLessThan(hero);
+		else expect(paper).toBeGreaterThan(hero);
+	});
+}
