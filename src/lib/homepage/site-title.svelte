@@ -72,6 +72,7 @@
 		margin-right: auto;
 		margin-left: auto;
 		width: 80vw;
+		overflow-wrap: anywhere;
 	}
 
 	.logo {
@@ -86,18 +87,20 @@
 		margin-bottom: 0.5em;
 		padding-inline-start: 0.4em;
 		font-weight: 300;
-		font-size: clamp(1.5rem, 4vw, 3rem);
+		font-size: clamp(var(--font-size-24), 4vw, var(--font-size-48));
 		letter-spacing: 0.4em;
 		text-align: center;
+		text-wrap: balance;
 	}
 
 	.subtitle {
 		animation: fade-in 0.5s cubic-bezier(0.55, 0.085, 0.68, 0.53) 0.5s both;
 		padding-inline-start: 0.15em;
 		font-weight: 300;
-		font-size: clamp(1rem, 2.5vw, 1.8rem);
+		font-size: clamp(var(--font-size-16), 2.5vw, var(--font-size-30));
 		letter-spacing: 0.15em;
 		text-align: center;
+		text-wrap: balance;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
@@ -110,7 +113,7 @@
 
 	@media (min-width: 640px) {
 		.site-header-container {
-			gap: 2em;
+			gap: var(--space-32);
 		}
 
 		.logo {
@@ -129,10 +132,12 @@
 	}
 
 	/* Wide composition (see homepage-wrapper): size by height too, so the header clears the waves. */
-	@media (min-width: 1024px), (orientation: landscape) and (min-width: 600px) {
+	@media (min-width: 1024px), (orientation: landscape) and (min-width: 32rem) {
 		.site-header-container {
 			flex-direction: row;
-			gap: 2em;
+			gap: min(var(--space-32), 4vw);
+			width: min(92vw, max(80vw, 30rem));
+			min-height: 26.7dvh;
 		}
 
 		.logo {
@@ -140,11 +145,11 @@
 		}
 
 		.site-title {
-			font-size: clamp(1.5rem, min(4vw, 6.7dvh), 3rem);
+			font-size: clamp(var(--font-size-24), min(4vw, 6.7dvh), var(--font-size-48));
 		}
 
 		.subtitle {
-			font-size: clamp(1rem, min(2.5vw, 4dvh), 1.8rem);
+			font-size: clamp(var(--font-size-16), min(2.5vw, 4dvh), var(--font-size-30));
 		}
 	}
 
@@ -154,11 +159,11 @@
 		}
 
 		.site-title {
-			font-size: clamp(3rem, min(4vw, 6.7dvh), 4rem);
+			font-size: clamp(var(--font-size-48), min(4vw, 6.7dvh), var(--font-size-60));
 		}
 
 		.subtitle {
-			font-size: clamp(1.8rem, min(2.5vw, 4dvh), 2.4rem);
+			font-size: clamp(var(--font-size-30), min(2.5vw, 4dvh), var(--font-size-40));
 		}
 	}
 </style>

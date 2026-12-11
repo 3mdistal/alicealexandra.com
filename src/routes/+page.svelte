@@ -77,23 +77,20 @@
 	}
 
 	.main-container {
-		--top-padding: 10dvh;
 		display: flex;
-		position: relative;
 		flex-direction: column;
-		box-sizing: content-box;
-		padding-top: var(--top-padding);
-		height: calc(100dvh - var(--top-padding));
-		overflow: hidden;
+		padding-top: min(10dvh, 12vw);
+		min-height: 100dvh;
+		overflow: clip;
 	}
 
 	.mastodon-link {
 		display: none;
 	}
 
-	@media (min-width: 768px), (orientation: landscape) and (min-width: 600px) {
+	@media (min-width: 1024px), (orientation: landscape) and (min-width: 32rem) {
 		.main-container {
-			--top-padding: 6dvh;
+			padding-top: min(6dvh, var(--space-128));
 		}
 	}
 </style>

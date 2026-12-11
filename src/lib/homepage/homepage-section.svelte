@@ -127,8 +127,8 @@
 	}
 
 	.homepage-section-link {
-		display: inline-block;
 		position: absolute;
+		translate: -50% -50%;
 		border-radius: var(--radius-pill);
 		padding: var(--space-6) var(--space-12);
 		color: inherit;
@@ -137,6 +137,7 @@
 		line-height: 1.6;
 		font-family: var(--font-serif);
 		text-decoration: none;
+		white-space: nowrap;
 	}
 
 	/* A pill plus a ring in the page text color reads against every band in both themes. */
@@ -183,29 +184,31 @@
 		}
 	}
 
+	/* Anchor the center of each word halfway between the curves at its x position.
+	   Percentages are relative to the individual clipped section. */
 	.homepage-section-link.about {
-		top: 10%;
-		left: 33%;
+		top: 13.5%;
+		left: 36%;
 	}
 
 	.homepage-section-link.studio {
-		top: 6%;
-		right: 14%;
+		top: 9%;
+		left: 76%;
 	}
 
 	.homepage-section-link.career {
-		top: 9%;
-		right: 30%;
+		top: 9.5%;
+		left: 59%;
 	}
 
 	.homepage-section-link.blog {
-		top: 12%;
-		right: 20%;
+		top: 16%;
+		left: 75%;
 	}
 
 	.homepage-section-link.news {
-		top: 12%;
-		left: 23%;
+		top: 14%;
+		left: 30%;
 	}
 
 	@media (min-width: 768px) {
@@ -215,7 +218,7 @@
 	}
 
 	/* Wide composition: desktops, plus landscape phones and tablets. Keep in sync with the homepage. */
-	@media (min-width: 1024px), (orientation: landscape) and (min-width: 600px) {
+	@media (min-width: 1024px), (orientation: landscape) and (min-width: 32rem) {
 		.homepage-section {
 			&.studio {
 				clip-path: url(#studio-path);
@@ -238,36 +241,38 @@
 		}
 
 		.homepage-section-link {
-			font-size: clamp(1.125rem, min(2.4vw, 4.2dvh), 1.875rem);
+			font-size: clamp(var(--font-size-18), min(2.4vw, 4.2dvh), var(--font-size-30));
 		}
 
 		.homepage-section-link.about {
-			top: 15%;
+			top: 17.5%;
+			left: 36%;
 		}
 
 		.homepage-section-link.studio {
-			top: 8%;
-			right: 18%;
+			top: 13%;
+			left: 79%;
 		}
 
 		.homepage-section-link.career {
-			right: 36%;
+			top: 12.5%;
+			left: 60%;
 		}
 
 		.homepage-section-link.blog {
-			top: 22%;
+			top: 27%;
+			left: 76%;
 		}
 
-		/* The news band runs off the bottom of the screen; keep its label above the fold. */
 		.homepage-section-link.news {
-			top: min(12%, calc(15dvh - 1.6em - 0.7rem - 4px));
-			left: 27%;
+			top: 15%;
+			left: 30%;
 		}
 	}
 
 	@media (min-width: 2200px) and (min-height: 1200px) {
 		.homepage-section-link {
-			font-size: clamp(1.875rem, min(2.4vw, 4.2dvh), 2.5rem);
+			font-size: clamp(var(--font-size-30), min(2.4vw, 4.2dvh), var(--font-size-40));
 		}
 	}
 </style>
