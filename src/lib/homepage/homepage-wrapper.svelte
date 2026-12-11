@@ -113,6 +113,7 @@
 		}
 
 		nav {
+			container-type: size;
 			height: calc(100% / 0.65);
 		}
 	}
