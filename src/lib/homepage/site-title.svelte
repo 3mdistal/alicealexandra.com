@@ -60,6 +60,23 @@
 		text-wrap: balance;
 	}
 
+	/* Roll away without removing the header and shifting the wave canvas. */
+	@media (prefers-reduced-motion: no-preference) {
+		.site-header-container:has(~ :global(.waves nav.opening)) .logo {
+			animation: roll-out 750ms cubic-bezier(0.33, 1, 0.67, 1) forwards;
+		}
+		.site-header-container:has(~ :global(.waves nav.opening)) > div {
+			animation: fade-in 500ms linear reverse forwards;
+		}
+	}
+
+	@keyframes roll-out {
+		to {
+			transform: translateX(-400%) rotate(-540deg);
+			opacity: 0;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.logo,
 		.site-title,

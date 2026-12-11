@@ -90,7 +90,7 @@
 
 	.opening .homepage-section-link {
 		opacity: 0;
-		transition: opacity var(--duration-fast) var(--ease-standard);
+		transition: opacity var(--duration-base) var(--ease-standard) var(--duration-slow);
 	}
 
 	.homepage-section-link {

@@ -384,3 +384,32 @@ test('native intro and hover preserve the elastic overshoot and recoil', async (
 	expect(samples[1]![0]).toBeCloseTo(0.9125, 3);
 	expect(samples[1]![1]).toBeCloseTo(-26.25, 1);
 });
+
+test('returning from Studio stretches each band in sequence', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await page.goto('/studio');
+	await expect(page.locator('.site-chrome--intro-spin')).toBeVisible();
+	await page.getByRole('link', { name: 'Go home' }).click();
+	await expect(page.locator('nav[aria-label=Sections]')).toHaveCSS('opacity', '1');
+	const frames = await page
+		.locator('.homepage-section')
+		.first()
+		.evaluate((el) => {
+			const bands = Array.from(el.parentElement!.children);
+			const arrivals = bands.map((band) => band.getAnimations()[0]!);
+			return [620, 720, 820].map((time) => {
+				for (const arrival of arrivals) {
+					arrival.pause();
+					arrival.currentTime = time;
+				}
+				return bands.map((band) => new DOMMatrix(getComputedStyle(band).transform).m22);
+			});
+		});
+	// Peaks travel down the stack at 100 ms intervals. Studio starts full-screen
+	// and rebounds from a shallower compression than its neighbors.
+	expect(frames[0]![0]).toBeCloseTo(1.2475, 3);
+	expect(frames[1]![1]).toBeCloseTo(1.1344, 3);
+	expect(frames[2]![2]).toBeCloseTo(1.2475, 3);
+	expect(frames[2]![0]).toBeLessThan(1);
+});

@@ -30,23 +30,46 @@
 		homepageWrapper.style.pointerEvents = 'auto';
 	}
 
-	function springIn(introStart: number) {
-		const delay = Math.max(100, introStart + BANDS_START_MS - performance.now());
+	// The same stagger and vertical stretch drive both arrivals. On the way
+	// back, one band starts full-screen and compresses before joining the spring.
+	function springIn(delay: number, returning?: HTMLElement) {
 		reveal();
-		homepageWrapper.animate([{ pointerEvents: 'none' }, { pointerEvents: 'none' }], delay);
+		const wait = homepageWrapper.animate(
+			[{ pointerEvents: 'none' }, { pointerEvents: 'none' }],
+			delay
+		);
+		if (returning) {
+			folding = true;
+			wait.onfinish = wait.oncancel = () => {
+				folding = false;
+			};
+		}
 		Array.from(homepageWrapper.children).forEach((band, index) => {
-			band.animate(
-				[
-					{ transform: 'scaleY(0.3)', opacity: 0 },
-					{ transform: 'scaleY(1)', opacity: 1 }
-				],
-				{
-					duration: 2000,
-					delay: delay + index * 100,
-					easing: spring,
+			const start = delay + index * 100;
+			if (band === returning) {
+				const compressed = 'translateY(0px) scaleY(0.62)';
+				band.animate(
+					[
+						{ transform: fullScreen(returning), easing: 'cubic-bezier(0.52, 0, 0.45, 1)' },
+						{ transform: compressed, offset: start / (start + 2000), easing: spring },
+						{ transform: 'translateY(0px) scaleY(1)' }
+					],
+					start + 2000
+				);
+				band.querySelector('a')?.animate([{ opacity: 0 }, { opacity: 1 }], {
+					delay: start,
+					duration: 250,
 					fill: 'backwards'
-				}
-			);
+				});
+			} else {
+				band.animate(
+					[
+						{ transform: 'scaleY(0.3)', opacity: 0 },
+						{ transform: 'scaleY(1)', opacity: 1 }
+					],
+					{ duration: 2000, delay: start, easing: spring, fill: 'backwards' }
+				);
+			}
 		});
 	}
 
@@ -73,72 +96,32 @@
 		opening = true;
 		reveal();
 		const cover = fullScreen(selected);
-		const dip = Math.min(window.innerHeight * 0.1, 80);
 		const index = bands.indexOf(selected);
 		const animations = bands.map((band, i) => {
-			// Pick up a hover or an unfinished entrance exactly where it is.
 			const style = getComputedStyle(band);
-			const start = {
-				transform: style.transform,
-				translate: style.translate,
-				opacity: style.opacity
-			};
+			const { transform, translate, opacity } = style;
 			for (const animation of band.getAnimations()) animation.cancel();
-			const end = i === index ? cover : i > index ? 'translateY(100vh)' : 'translateY(0px)';
+
+			// The hover springs back independently while the stack sinks, as on
+			// the original homepage. Keep the pause, then accelerate into the page.
+			band.animate([{ translate }, { translate: 'none' }], { duration: 2000, easing: spring });
+			const end = i === index ? cover : i > index ? 'translateY(100vh)' : 'translateY(10vh)';
 			return band.animate(
 				[
-					{ ...start, easing: 'cubic-bezier(0.28, 0.8, 0.35, 1.5)' },
+					{ transform, opacity, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
 					{
-						transform: `translateY(${dip}px)`,
-						translate: 'none',
+						transform: 'translateY(10vh)',
 						opacity: 1,
-						offset: 0.32,
-						easing: 'cubic-bezier(0.5, 0, 0.15, 1.13)'
+						offset: 0.54,
+						easing: 'cubic-bezier(0.68, 0, 0.66, 0.95)'
 					},
-					{ transform: end, translate: 'none', opacity: 1 }
+					{ transform: end, opacity: 1 }
 				],
-				{ duration: 820, fill: 'forwards' }
+				{ duration: 940, fill: 'forwards' }
 			);
 		});
 		await Promise.all(animations.map((animation) => animation.finished));
 	});
-
-	function returnHome(selected: HTMLElement) {
-		// Land on the same beat and rebound together to keep the label gaps intact.
-		const bounce = Math.min(42, window.innerHeight * 0.055);
-		function land(band: Element, start: string) {
-			const shift = (amount: number) => `translateY(${amount * bounce}px)`;
-			return band.animate(
-				[
-					{ transform: start, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' },
-					{ transform: shift(1), offset: 0.5, easing: 'ease-in-out' },
-					{ transform: shift(-0.36), offset: 0.72, easing: 'ease-in-out' },
-					{ transform: shift(0.1), offset: 0.88, easing: 'ease-in-out' },
-					{ transform: 'none' }
-				],
-				850
-			);
-		}
-		folding = true;
-		const fold = land(selected, fullScreen(selected));
-		fold.onfinish = fold.oncancel = () => {
-			folding = false;
-		};
-		for (let band = selected.nextElementSibling; band; band = band.nextElementSibling) {
-			land(band, 'translateY(100vh)');
-		}
-		for (let band = selected.previousElementSibling; band; band = band.previousElementSibling) {
-			land(band, 'none');
-		}
-		for (const link of homepageWrapper.querySelectorAll('a')) {
-			link.animate([{ opacity: 0 }, { opacity: 1 }], {
-				delay: 390,
-				duration: 300,
-				fill: 'backwards'
-			});
-		}
-		reveal();
-	}
 
 	let started = false;
 	afterNavigate(({ from }) => {
@@ -153,14 +136,15 @@
 		const source = from && getTheme(from.url.pathname);
 		const returning =
 			source && homepageWrapper.querySelector<HTMLElement>('.homepage-section.' + source);
-		if (returning) returnHome(returning);
-		else springIn(introStart);
+		if (returning) springIn(320, returning);
+		else springIn(Math.max(100, introStart + BANDS_START_MS - performance.now()));
 	});
 </script>
 
 <div class="waves">
 	<nav
 		bind:this={homepageWrapper}
+		class:opening
 		inert={opening || folding}
 		aria-label="Sections"
 		data-sveltekit-preload-code="hover"
