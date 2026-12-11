@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
-	import { pageState } from '#lib/stores.ts';
+	import { onMount } from 'svelte';
 	import { marked } from 'marked';
 	import Card from '#lib/components/ui/card.svelte';
 	import Pill from '#lib/components/ui/pill.svelte';
@@ -136,10 +135,6 @@
 
 		// Normalize (removes invalid params / ensures defaults are reflected)
 		syncUrlParams();
-	});
-
-	onDestroy(() => {
-		pageState.set('home');
 	});
 </script>
 

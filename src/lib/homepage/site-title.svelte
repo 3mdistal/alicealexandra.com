@@ -1,53 +1,10 @@
-<script lang="ts">
-	import { fade } from 'svelte/transition';
-	import { cubicIn } from 'svelte/easing';
-	import { prefersReducedMotion } from '#lib/accessibility/prefers-reduced-motion.ts';
-	import { get } from 'svelte/store';
-	import { pageState } from '#lib/stores.ts';
-
-	function reducedMotionEnabled(): boolean {
-		return get(prefersReducedMotion);
-	}
-
-	function flyRotate(_node: Element, { duration = 500, x = -400, rotation = -360 } = {}) {
-		return {
-			duration,
-			css: (t: number) => {
-				const eased = cubicIn(t);
-
-				return `
-					transform: translateX(${(1 - eased) * x}%) rotate(${(1 - eased) * rotation}deg);
-					opacity: ${eased};
-				`;
-			}
-		};
-	}
-</script>
-
-{#if $pageState === 'home'}
-	<header class="site-header-container">
-		<img
-			src="/images/logos/logo.svg"
-			alt=""
-			width="192"
-			height="192"
-			class="logo"
-			out:flyRotate={{
-				duration: reducedMotionEnabled() ? 1 : 750,
-				x: reducedMotionEnabled() ? 0 : -400,
-				rotation: reducedMotionEnabled() ? 0 : -360 * 1.5
-			}}
-		/>
-		<div>
-			<h1 class="site-title" out:fade={{ duration: reducedMotionEnabled() ? 1 : 500 }}>
-				tempo immaterial
-			</h1>
-			<p class="subtitle" out:fade={{ duration: reducedMotionEnabled() ? 1 : 500 }}>
-				work by alice alexandra moore
-			</p>
-		</div>
-	</header>
-{/if}
+<header class="site-header-container">
+	<img src="/images/logos/logo.svg" alt="" width="192" height="192" class="logo" />
+	<div>
+		<h1 class="site-title">tempo immaterial</h1>
+		<p class="subtitle">work by alice alexandra moore</p>
+	</div>
+</header>
 
 <style>
 	/* The intro runs in CSS so it starts with the first paint rather than after scripts load. */
@@ -101,6 +58,23 @@
 		letter-spacing: 0.15em;
 		text-align: center;
 		text-wrap: balance;
+	}
+
+	/* Roll away without removing the header and shifting the wave canvas. */
+	@media (prefers-reduced-motion: no-preference) {
+		.site-header-container:has(~ :global(.waves nav.opening)) .logo {
+			animation: roll-out 750ms cubic-bezier(0.33, 1, 0.67, 1) forwards;
+		}
+		.site-header-container:has(~ :global(.waves nav.opening)) > div {
+			animation: fade-in 500ms linear reverse forwards;
+		}
+	}
+
+	@keyframes roll-out {
+		to {
+			transform: translateX(-400%) rotate(-540deg);
+			opacity: 0;
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {

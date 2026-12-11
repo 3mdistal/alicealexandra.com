@@ -293,3 +293,123 @@ test('fonts are served from this site', async ({ page }) => {
 	expect(thirdParty).toEqual([]);
 	expect(await page.evaluate(() => document.fonts.check('300 16px Spectral'))).toBe(true);
 });
+
+for (const name of SECTIONS) {
+	test(`the ${name} wave dips, fills the viewport and folds back home`, async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'dark' });
+		await page.setViewportSize(
+			name === 'about' || name === 'news'
+				? { width: 390, height: 844 }
+				: { width: 1280, height: 720 }
+		);
+		await page.goto('/');
+		await expect(page.locator('nav')).toHaveCSS('pointer-events', 'auto');
+		const band = page.locator('.homepage-section.' + name);
+		const color = await band.evaluate((el) => {
+			// Sample the outgoing page while it is still painted, even on a quick route swap.
+			function sample() {
+				if (!el.isConnected) return;
+				const box = el.getBoundingClientRect();
+				const style = getComputedStyle(el);
+				if (el.parentElement!.inert && new DOMMatrix(style.transform).m42 > innerHeight * 0.05) {
+					document.documentElement.dataset['dipped'] = 'yes';
+				}
+				if (
+					box.top + box.height * 0.28 < 0 &&
+					box.bottom >= innerHeight &&
+					Number(style.opacity) > 0.99 &&
+					style.filter === 'none' &&
+					getComputedStyle(el.parentElement!).opacity === '1'
+				) {
+					document.documentElement.dataset['covered'] = style.backgroundColor;
+				}
+				requestAnimationFrame(sample);
+			}
+			sample();
+			return getComputedStyle(el).backgroundColor;
+		});
+		await band.locator('a').press('Enter');
+		await expect(page.locator('.app')).toHaveAttribute('data-theme', name);
+		await expect(page.locator('html')).toHaveAttribute('data-dipped', 'yes');
+		await expect(page.locator('html')).toHaveAttribute('data-covered', color);
+		await expect(page.locator('.app')).toHaveCSS('background-color', color);
+		await expect(page.locator('.app > #content')).toHaveCSS('opacity', '1');
+		await page.evaluate((section) => {
+			function sampleReturn() {
+				const wave = document.querySelector('.homepage-section.' + section);
+				if (!wave) {
+					requestAnimationFrame(sampleReturn);
+					return;
+				}
+				const box = wave.getBoundingClientRect();
+				if (
+					box.top + box.height * 0.28 < 0 &&
+					box.bottom >= innerHeight &&
+					getComputedStyle(wave.parentElement!).opacity === '1'
+				) {
+					document.documentElement.dataset['returnColor'] = getComputedStyle(wave).backgroundColor;
+				}
+			}
+			requestAnimationFrame(sampleReturn);
+		}, name);
+		await page.goBack();
+		await expect(page.locator('html')).toHaveAttribute('data-return-color', color);
+		await expect(page.locator('nav')).not.toHaveAttribute('inert', '');
+		await expect(band).toHaveCSS('transform', 'none');
+		await expect(band.locator('a')).toHaveCSS('opacity', '1');
+	});
+}
+
+test('native intro and hover preserve the elastic overshoot and recoil', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.goto('/');
+	const wave = page.locator('.homepage-section.studio');
+	await expect(page.locator('nav')).toHaveCSS('opacity', '1');
+	const samples = await wave.evaluate((el) => {
+		const intro = el.getAnimations()[0]!;
+		intro.pause();
+		const delay = intro.effect!.getTiming().delay ?? 0;
+		el.dispatchEvent(new MouseEvent('mouseenter'));
+		const lift = el.getAnimations().find((animation) => animation !== intro)!;
+		lift.pause();
+		return [300, 600].map((time) => {
+			intro.currentTime = delay + time;
+			lift.currentTime = time;
+			const style = getComputedStyle(el);
+			return [new DOMMatrix(style.transform).m22, parseFloat(style.translate.split(' ')[1]!)];
+		});
+	});
+	expect(samples[0]![0]).toBeCloseTo(1.2475, 3);
+	expect(samples[0]![1]).toBeCloseTo(-40.61, 1);
+	expect(samples[1]![0]).toBeCloseTo(0.9125, 3);
+	expect(samples[1]![1]).toBeCloseTo(-26.25, 1);
+});
+
+test('returning from Studio stretches each band in sequence', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await page.goto('/studio');
+	await expect(page.locator('.site-chrome--intro-spin')).toBeVisible();
+	await page.getByRole('link', { name: 'Go home' }).click();
+	await expect(page.locator('nav[aria-label=Sections]')).toHaveCSS('opacity', '1');
+	const frames = await page
+		.locator('.homepage-section')
+		.first()
+		.evaluate((el) => {
+			const bands = Array.from(el.parentElement!.children);
+			const arrivals = bands.map((band) => band.getAnimations()[0]!);
+			return [620, 720, 820].map((time) => {
+				for (const arrival of arrivals) {
+					arrival.pause();
+					arrival.currentTime = time;
+				}
+				return bands.map((band) => new DOMMatrix(getComputedStyle(band).transform).m22);
+			});
+		});
+	// Peaks travel down the stack at 100 ms intervals. Studio starts full-screen
+	// and rebounds from a shallower compression than its neighbors.
+	expect(frames[0]![0]).toBeCloseTo(1.2475, 3);
+	expect(frames[1]![1]).toBeCloseTo(1.1344, 3);
+	expect(frames[2]![2]).toBeCloseTo(1.2475, 3);
+	expect(frames[2]![0]).toBeLessThan(1);
+});

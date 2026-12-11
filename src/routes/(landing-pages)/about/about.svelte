@@ -8,14 +8,9 @@
 	const Mirror = `https://${IMAGE_DOMAIN}/site/images/mirror.webp`;
 	const Owl = `https://${IMAGE_DOMAIN}/site/images/owl.webp`;
 	import Socials from '#lib/icons/socials.svelte';
-	import { onDestroy } from 'svelte';
-	import { pageState } from '#lib/stores.ts';
 
 	const hand = `https://${IMAGE_DOMAIN}/site/images/flowers-in-hand.webp`;
 
-	onDestroy(() => {
-		pageState.set('home');
-	});
 	// Start each painting once it comes into view. Prose never waits for the animation.
 	function reveal(node: HTMLElement) {
 		if (!('IntersectionObserver' in window)) return;
@@ -203,9 +198,22 @@
 		max-width: 42ch;
 	}
 	@media (prefers-reduced-motion: no-preference) {
+		:global(.from-home) h1 {
+			animation: arrive var(--duration-slower) var(--ease-standard) var(--duration-fast) backwards;
+		}
+		:global(.from-home) .tide,
+		:global(.from-home) section p {
+			animation: reveal-paper var(--duration-slow) var(--ease-standard) var(--duration-base)
+				backwards;
+		}
 		.hand :global(img),
 		figure:global(.entered) :global(img) {
 			animation: arrive var(--duration-slower) var(--ease-standard);
+		}
+	}
+	@keyframes reveal-paper {
+		from {
+			opacity: 0;
 		}
 	}
 	@keyframes arrive {

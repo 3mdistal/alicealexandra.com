@@ -1,18 +1,13 @@
 <script lang="ts">
 	import Blog from './blog.svelte';
 	import type { BlogPostMeta } from '#lib/content/blog.ts';
-	import { onDestroy } from 'svelte';
-	import { pageState } from '#lib/stores.ts';
+
 	import { IMAGE_DOMAIN } from '#lib/utils/images.ts';
 	import OptimizedImage from '#lib/components/ui/optimized-image.svelte';
 
 	export let data: { posts: BlogPostMeta[] };
 
 	const Bird = `https://${IMAGE_DOMAIN}/site/images/bird.webp`;
-
-	onDestroy(() => {
-		pageState.set('home');
-	});
 </script>
 
 <svelte:head>
