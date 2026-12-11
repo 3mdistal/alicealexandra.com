@@ -17,6 +17,12 @@ const VIEWPORTS: Array<[number, number]> = [
 	[390, 844],
 	[375, 667],
 	[360, 740],
+	[320, 568],
+	[511, 480],
+	[512, 480],
+	[568, 320],
+	[599, 480],
+	[600, 480],
 	[932, 430],
 	[844, 390],
 	[740, 360],
@@ -86,6 +92,33 @@ for (const [width, height] of VIEWPORTS) {
 		}
 	});
 }
+
+test('resizing and enlarged text keep every section reachable on a short screen', async ({
+	page
+}) => {
+	await settledHomepage(page, 1280, 720);
+	await page.setViewportSize({ width: 320, height: 280 });
+	await page.addStyleTag({ content: 'html { font-size: 200% }' });
+	// Reduced motion still transitions lengths for 1ms. Tab after the new layout settles.
+	await expect(page.locator('.homepage-section-link.about')).toHaveCSS('font-size', '36px');
+	await page.evaluate(async () => {
+		await Promise.all(document.getAnimations().map((animation) => animation.finished));
+	});
+	await page.keyboard.press('Tab');
+	for (const name of SECTIONS) {
+		await page.keyboard.press('Tab');
+		const link = page.locator(`.homepage-section-link.${name}`);
+		await expect(link).toBeFocused();
+		await expect(link).toBeInViewport();
+		await expect
+			.poll(async () => {
+				const { labels } = await inspectLayout(page);
+				return labels.find((label) => label.name === name)?.hits;
+			})
+			.toEqual(Array(5).fill(name));
+	}
+	await expect(page.locator('main')).toHaveJSProperty('clientWidth', 320);
+});
 
 test('clicking where a label is drawn opens that section on a landscape phone', async ({
 	page

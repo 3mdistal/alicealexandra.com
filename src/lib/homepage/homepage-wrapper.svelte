@@ -77,18 +77,27 @@
 	});
 </script>
 
-<nav bind:this={homepageWrapper} aria-label="Sections" data-sveltekit-preload-code="hover">
-	{#each $names as name}
-		<HomepageSection {name} {transitionOutWrapper} />
-	{/each}
-</nav>
+<div class="waves">
+	<nav bind:this={homepageWrapper} aria-label="Sections" data-sveltekit-preload-code="hover">
+		{#each $names as name}
+			<HomepageSection {name} {transitionOutWrapper} />
+		{/each}
+	</nav>
+</div>
 
 <style>
-	nav {
+	/* Reserve readable space after the actual header, even when its text wraps.
+	   The SVGs extend below the page. Only the first 60% of the canvas is visible. */
+	.waves {
 		position: relative;
-		bottom: -10dvh;
-		width: 100%;
-		height: 100dvh;
+		flex: 1 0 18rem;
+		margin-top: min(5dvh, var(--space-64));
+	}
+
+	nav {
+		position: absolute;
+		inset: 0 0 auto;
+		height: calc(100% / 0.6);
 	}
 
 	/* Hidden only when scripts run, so the menu still shows without JavaScript. */
@@ -97,10 +106,14 @@
 		pointer-events: none;
 	}
 
-	@media (min-width: 1024px), (orientation: landscape) and (min-width: 600px) {
+	@media (min-width: 1024px), (orientation: landscape) and (min-width: 32rem) {
+		.waves {
+			flex-basis: 13rem;
+			margin-top: min(2.3dvh, var(--space-48));
+		}
+
 		nav {
-			position: absolute;
-			bottom: -35dvh;
+			height: calc(100% / 0.65);
 		}
 	}
 </style>
