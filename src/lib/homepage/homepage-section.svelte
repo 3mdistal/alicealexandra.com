@@ -2,7 +2,7 @@
 	import { prefersReducedMotion } from '#lib/accessibility/prefers-reduced-motion.ts';
 	import { goto } from '$app/navigation';
 
-	import { spring } from '#lib/styles/spring.ts';
+	import { springLift } from '#lib/styles/motion.ts';
 
 	export let name: 'about' | 'studio' | 'career' | 'blog' | 'news';
 	export let opening: boolean;
@@ -14,11 +14,7 @@
 		if ($prefersReducedMotion) return;
 		const current = getComputedStyle(section).translate;
 		hover?.cancel();
-		hover = section.animate([{ translate: current }, { translate: `0px ${yPos}px` }], {
-			duration: 2000,
-			easing: spring,
-			fill: 'forwards'
-		});
+		hover = section.animate(...springLift(current, `0px ${yPos}px`));
 	}
 
 	function lift() {
