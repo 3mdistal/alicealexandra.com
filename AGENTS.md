@@ -76,6 +76,16 @@ This is a SvelteKit app (Svelte 5) built with Vite.
 - Page-level layout glue lives in `src/routes/+layout.svelte` and route-group layouts like `src/routes/(landing-pages)/+layout.svelte`.
 - Most “page body” components are in `src/lib/subpages/` and then composed by the route components.
 
+### CSS ownership
+
+SvelteKit can load a page's styles before a click and keep them after navigation. A page must look the same on a fresh load and after visiting another section.
+
+- Start in the owning Svelte component's scoped `<style>`. Reuse the shared controls in `src/lib/components/ui/` and the role tokens in `src/lib/styles/tokens/`.
+- Put defaults shared by one section in its `+layout.svelte`. Keep a local element in every selector. For example, `main :global(.row)` reaches child routes inside that layout. Use `:where()` for defaults that children should be able to override.
+- Use `src/app.css` as the single entry for site-wide CSS. It loads tokens, accessibility, site navigation and rendered prose. The root layout also loads self-hosted fonts. Set route themes and surfaces in `src/lib/theme/route-theme.ts`.
+- Add `data-prose` only to a rendered Markdown container that needs article typography. Page copy, captions and cards own their typography locally.
+- Run `/opt/homebrew/bin/pnpm lint` for `design/scoped-styles`. For shared changes, check a direct visit, link preload, navigation and Back in the same tab. Compare the source page before and after, including under reduced motion.
+
 ### Content sources: local markdown and JSON (build-time)
 
 All content is sourced from the private `teenylilcontent` repo (cloned to `content/` at build time):

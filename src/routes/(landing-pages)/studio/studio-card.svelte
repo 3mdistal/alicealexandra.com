@@ -293,7 +293,7 @@
 		color: var(--color-fixed-white);
 	}
 
-	:global(.background-image) {
+	.card-front :global(.background-image) {
 		position: absolute;
 		opacity: 0.8;
 		width: 100%;

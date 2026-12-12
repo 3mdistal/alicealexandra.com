@@ -1,11 +1,11 @@
 @import './lib/styles/tokens/primitives.css';
-@import './lib/styles/career-pages.css';
 @import './lib/styles/tokens/themes.css';
 @import './lib/styles/tokens/motion.css';
 @import './lib/styles/a11y.css';
 @import './lib/styles/chrome.css';
 @import './lib/styles/tokens/components.css';
 @import './lib/styles/tokens/prose.css';
+@import './lib/styles/prose.css';
 
 * {
 	box-sizing: border-box;
@@ -33,6 +33,12 @@ body {
 	font-weight: var(--font-weight-light);
 	line-height: var(--line-height-body);
 	font-family: var(--font-sans);
+}
+
+/* Match the overscroll area to the active article, including after client navigation. */
+html[data-surface='article'],
+html[data-surface='article'] body {
+	background-color: var(--color-content-bg);
 }
 
 .app {

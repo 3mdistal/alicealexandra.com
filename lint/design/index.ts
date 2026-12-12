@@ -7,6 +7,7 @@ import noPrimitiveColor from './rules/no-primitive-color.ts';
 import noRawColor from './rules/no-raw-color.ts';
 import noRawLength from './rules/no-raw-length.ts';
 import noUnknownToken from './rules/no-unknown-token.ts';
+import scopedStyles from './rules/scoped-styles.ts';
 import tokenTiers from './rules/token-tiers.ts';
 
 export default {
@@ -16,6 +17,7 @@ export default {
 		'no-raw-color': noRawColor,
 		'no-raw-length': noRawLength,
 		'no-unknown-token': noUnknownToken,
+		'scoped-styles': scopedStyles,
 		'token-tiers': tokenTiers
 	}
 };

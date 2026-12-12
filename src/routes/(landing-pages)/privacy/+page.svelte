@@ -6,10 +6,10 @@
 	/>
 </svelte:head>
 
-<main class="career-detail-surface">
+<main>
 	<div class="hero">
 		<div class="hero-content">
-			<h1 class="accent-color">privacy</h1>
+			<h1>privacy</h1>
 			<p class="hero-subtitle">Last updated October 23, 2026.</p>
 		</div>
 	</div>
@@ -45,6 +45,89 @@
 </main>
 
 <style>
+	main {
+		background-color: var(--color-bg);
+		min-height: 100vh;
+		font-family: var(--font-serif);
+	}
+
+	.hero {
+		position: relative;
+		z-index: 10;
+		box-shadow: var(--chrome-shadow, 0 12px 40px var(--color-shadow));
+		background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-strong) 100%);
+		padding: var(--space-96) var(--space-32) var(--space-64);
+		overflow: hidden;
+		text-align: center;
+	}
+
+	@media (prefers-color-scheme: light) {
+		.hero {
+			box-shadow: 0 16px 40px color-mix(in srgb, var(--color-clay-700) 25%, transparent);
+		}
+	}
+
+	.hero::before {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		opacity: 0.15;
+		background-image: radial-gradient(var(--color-surface) 1px, transparent 1px);
+		background-size: 24px 24px;
+		pointer-events: none;
+		content: '';
+	}
+
+	.hero-content {
+		position: relative;
+		z-index: 1;
+		margin: 0 auto;
+		box-shadow: var(--shadow-2);
+		border-radius: var(--radius-20);
+		background-color: var(--color-surface);
+		padding: var(--space-48);
+		max-width: 800px;
+	}
+
+	h1 {
+		margin-bottom: var(--space-16);
+		color: var(--color-accent);
+		font-weight: var(--font-weight-medium);
+		font-size: clamp(2rem, 5vw, 3.5rem);
+		line-height: var(--line-height-tight);
+	}
+
+	.hero-subtitle {
+		margin: 0;
+		color: var(--color-text-muted);
+		font-style: italic;
+		font-size: clamp(1.1rem, 2.5vw, 1.4rem);
+	}
+
+	.content {
+		margin: 0 auto;
+		padding: var(--space-64) var(--space-32);
+		max-width: 1200px;
+	}
+
+	@media (min-width: 768px) {
+		.hero {
+			padding: var(--space-128) var(--space-64) var(--space-96);
+		}
+
+		.content {
+			padding: var(--space-96) var(--space-64);
+		}
+	}
+
+	@media (min-width: 1024px) {
+		.content {
+			padding: var(--space-128) var(--space-96);
+		}
+	}
+
 	.policy {
 		margin: 0 auto;
 		box-shadow: var(--shadow-2);

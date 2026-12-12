@@ -1,7 +1,6 @@
-/* src/lib/styles/prose.css */
-/* Styles for rendered markdown/rich content */
+/* Only rendered Markdown opts into these styles, including editor previews. */
 
-.prose {
+[data-prose] {
 	margin: 0 auto;
 	max-width: var(--content-column);
 	font-size: var(--content-font-size-body);
@@ -9,26 +8,26 @@
 }
 
 @media (min-width: 1024px) {
-	.prose {
+	[data-prose] {
 		font-size: var(--content-font-size-body-lg);
 		line-height: 2rem;
 	}
 }
 
-.prose p {
+[data-prose] p {
 	margin-bottom: 1em;
 }
 
 /* Drop caps */
-.prose > p:first-child:not(.dropcap-opt-out),
-.prose > h2 + p:not(.dropcap-opt-out),
-.prose > hr + p:not(.dropcap-opt-out) {
+[data-prose] > p:first-child:not(.dropcap-opt-out),
+[data-prose] > h2 + p:not(.dropcap-opt-out),
+[data-prose] > hr + p:not(.dropcap-opt-out) {
 	overflow: hidden;
 }
 
-.prose > p:first-child:not(.dropcap-opt-out)::first-letter,
-.prose > h2 + p:not(.dropcap-opt-out)::first-letter,
-.prose > hr + p:not(.dropcap-opt-out)::first-letter {
+[data-prose] > p:first-child:not(.dropcap-opt-out)::first-letter,
+[data-prose] > h2 + p:not(.dropcap-opt-out)::first-letter,
+[data-prose] > hr + p:not(.dropcap-opt-out)::first-letter {
 	margin-right: var(--space-8);
 	color: var(--color-content-heading);
 	font-weight: 300;
@@ -39,23 +38,23 @@
 }
 
 /* Table of contents */
-.prose .toc {
+[data-prose] .toc {
 	margin-top: 2em;
 	margin-bottom: 2em;
 }
 
 /* Links */
-.prose a {
+[data-prose] a {
 	color: var(--color-content-link);
 	font-weight: 500;
 }
 
-.prose a:hover {
+[data-prose] a:hover {
 	text-decoration: underline;
 }
 
 /* Inline code */
-.prose :not(pre) > code {
+[data-prose] :not(pre) > code {
 	border-radius: var(--content-radius-sm);
 	background-color: var(--color-content-inline-code-bg);
 	padding: 0.2em 0.4em;
@@ -64,13 +63,13 @@
 }
 
 /* Code blocks */
-.prose pre {
+[data-prose] pre {
 	margin-bottom: var(--content-space-md);
 	background-color: transparent;
 	padding: 0;
 }
 
-.prose pre code {
+[data-prose] pre code {
 	display: block;
 	border-radius: var(--content-radius);
 	background-color: var(--color-content-code-bg);
@@ -78,13 +77,13 @@
 	overflow-x: auto;
 }
 
-.prose pre code,
-.prose pre code * {
+[data-prose] pre code,
+[data-prose] pre code * {
 	font-family: var(--font-mono);
 }
 
 /* Blockquotes */
-.prose blockquote {
+[data-prose] blockquote {
 	margin-top: var(--content-space-lg);
 	margin-bottom: var(--content-space-lg);
 	margin-left: 2em;
@@ -94,7 +93,7 @@
 }
 
 /* Images */
-.prose img {
+[data-prose] img {
 	margin-top: 2em;
 	margin-bottom: 2em;
 	border-radius: var(--radius-24);
@@ -104,27 +103,27 @@
 }
 
 /* Image captions: a paragraph containing only <small>, right after an image */
-.prose p:has(> img):has(+ p > small:only-child) {
+[data-prose] p:has(> img):has(+ p > small:only-child) {
 	margin-bottom: var(--content-space-xs);
 }
 
-.prose p:has(> img):has(+ p > small:only-child) > img {
+[data-prose] p:has(> img):has(+ p > small:only-child) > img {
 	margin-bottom: 0;
 }
 
-.prose p:has(> img) + p:has(> small:only-child) {
+[data-prose] p:has(> img) + p:has(> small:only-child) {
 	margin-top: 0;
 	margin-bottom: 2em;
 	color: var(--color-content-secondary);
 	line-height: 1.5;
 }
 
-.prose .session-interlude {
+[data-prose] .session-interlude {
 	position: relative;
 	margin: 2em 0;
 }
 
-.prose .session-interlude-video {
+[data-prose] .session-interlude-video {
 	display: block;
 	margin: 2em 0;
 	border-radius: var(--radius-24);
@@ -133,12 +132,12 @@
 	object-fit: contain;
 }
 
-.prose .session-interlude > .session-interlude-video {
+[data-prose] .session-interlude > .session-interlude-video {
 	margin: 0;
 }
 
 /* An interlude video's play/pause button, in its corner; it matches the audio player's toggle. */
-.prose .session-interlude-toggle {
+[data-prose] .session-interlude-toggle {
 	display: flex;
 	position: absolute;
 	right: var(--space-16);
@@ -157,34 +156,34 @@
 	color: var(--color-fixed-white);
 }
 
-.prose .session-interlude-toggle[hidden] {
+[data-prose] .session-interlude-toggle[hidden] {
 	display: none;
 }
 
-.prose .session-interlude-toggle:hover {
+[data-prose] .session-interlude-toggle:hover {
 	background: color-mix(in srgb, var(--color-fixed-black) 80%, transparent);
 }
 
 /* A light ring on a dark one, so focus shows over light and dark frames alike */
-.prose .session-interlude-toggle:focus-visible {
+[data-prose] .session-interlude-toggle:focus-visible {
 	outline: 2px solid var(--color-fixed-white);
 	outline-offset: 2px;
 	box-shadow: 0 0 0 6px var(--color-fixed-black);
 }
 
 @media (min-width: 1024px) {
-	.prose img {
+	[data-prose] img {
 		object-position: left;
 	}
 }
 
 /* A link to a section (#session-3) stops short of its heading, clear of the floating logo. */
-.prose :is(h2, h3, h4) {
+[data-prose] :is(h2, h3, h4) {
 	scroll-margin-top: var(--space-64);
 }
 
 /* Heading 2 */
-.prose h2 {
+[data-prose] h2 {
 	margin-top: 3.5em;
 	margin-bottom: 2em;
 	color: var(--color-content-heading);
@@ -195,24 +194,24 @@
 	text-align: center;
 }
 
-.prose > h2:first-child {
+[data-prose] > h2:first-child {
 	margin-top: 0.875em;
 }
 
 @media (min-width: 768px) {
-	.prose h2 {
+	[data-prose] h2 {
 		font-size: var(--font-size-40);
 	}
 }
 
 @media (min-width: 1024px) {
-	.prose h2 {
+	[data-prose] h2 {
 		font-size: var(--font-size-48);
 	}
 }
 
 /* Heading 3 */
-.prose h3 {
+[data-prose] h3 {
 	margin-top: 1.5em;
 	margin-bottom: 1em;
 	color: var(--color-content-heading);
@@ -221,59 +220,59 @@
 }
 
 @media (min-width: 768px) {
-	.prose h3 {
+	[data-prose] h3 {
 		font-size: var(--content-font-size-heading-md);
 	}
 }
 
 /* Lists */
-.prose ol,
-.prose ul {
+[data-prose] ol,
+[data-prose] ul {
 	margin-bottom: 1.25em;
 	margin-left: 2em;
 }
 
-.prose li {
+[data-prose] li {
 	margin-bottom: 0.5em;
 }
 
-.prose li:last-child {
+[data-prose] li:last-child {
 	margin-bottom: 0;
 }
 
-.prose li > ul,
-.prose li > ol {
+[data-prose] li > ul,
+[data-prose] li > ol {
 	margin-top: 0.5em;
 	margin-bottom: 0;
 }
 
 @media (min-width: 1024px) {
-	.prose p,
-	.prose li {
+	[data-prose] p,
+	[data-prose] li {
 		line-height: 1.75;
 	}
 }
 
-.prose ol li,
-.prose ul li {
+[data-prose] ol li,
+[data-prose] ul li {
 	color: var(--color-content-accent);
 }
 
-.prose ol li::marker,
-.prose ul li::marker {
+[data-prose] ol li::marker,
+[data-prose] ul li::marker {
 	color: var(--color-content-accent);
 }
 
-.prose ol {
+[data-prose] ol {
 	list-style-type: decimal;
 }
 
-.prose ul {
+[data-prose] ul {
 	list-style-type: disc;
 }
 
 /* Horizontal rule */
-.prose hr {
+[data-prose] hr {
 	opacity: 0.8;
 	margin: var(--content-space-xl) auto;
 	border: none;
@@ -284,7 +283,7 @@
 }
 
 /* Callouts */
-.prose div.callout {
+[data-prose] div.callout {
 	display: flex;
 	align-items: flex-start;
 	gap: var(--space-16);
@@ -296,53 +295,53 @@
 }
 
 @media (min-width: 768px) {
-	.prose div.callout {
+	[data-prose] div.callout {
 		gap: var(--content-space-lg);
 		padding-right: var(--space-80);
 		padding-left: var(--space-80);
 	}
 }
 
-.prose div.callout > :first-child {
+[data-prose] div.callout > :first-child {
 	font-size: var(--content-font-size-heading-sm);
 }
 
 @media (min-width: 768px) {
-	.prose div.callout > :first-child {
+	[data-prose] div.callout > :first-child {
 		font-size: var(--content-font-size-heading-md);
 	}
 }
 
-.prose div.callout > :last-child {
+[data-prose] div.callout > :last-child {
 	font-size: var(--content-font-size-body-sm);
 }
 
 @media (min-width: 768px) {
-	.prose div.callout > :last-child {
+	[data-prose] div.callout > :last-child {
 		font-size: var(--content-font-size-body);
 	}
 }
 
 /* Paragraphs and list items */
-.prose p,
-.prose li {
+[data-prose] p,
+[data-prose] li {
 	color: var(--color-content-accent);
 }
 
 /* Ensure italic and bold text inherit color and have proper styling */
-.prose em,
-.prose i {
+[data-prose] em,
+[data-prose] i {
 	color: inherit;
 }
 
-.prose strong,
-.prose b {
+[data-prose] strong,
+[data-prose] b {
 	color: inherit;
 	font-weight: 600;
 }
 
 /* Subscript and superscript */
-.prose sub,
-.prose sup {
+[data-prose] sub,
+[data-prose] sup {
 	color: inherit;
 }

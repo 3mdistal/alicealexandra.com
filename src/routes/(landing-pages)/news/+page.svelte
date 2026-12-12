@@ -437,7 +437,7 @@
 		gap: var(--space-12);
 	}
 
-	:global(.entry) {
+	:where(.entries) > :global(.entry) {
 		display: grid;
 		grid-template-columns: 190px 1fr;
 		gap: var(--space-24);
@@ -445,23 +445,23 @@
 		border-radius: var(--radius-16);
 	}
 
-	:global(.entry--studio) {
+	:where(.entries) > :global(.entry--studio) {
 		grid-template-columns: 170px 1fr;
 		align-items: start;
 	}
 
-	:global(.entry--link) {
+	:where(.entries) > :global(.entry--link) {
 		color: inherit;
 	}
 
 	/* hover affordance without “link styling” */
-	:global(.entry--link.entry--studio) {
+	:where(.entries) > :global(.entry--link.entry--studio) {
 		position: relative;
 		/* leave room for the hover chevron */
 		padding-right: var(--space-40);
 	}
 
-	:global(.entry--link.entry--studio)::after {
+	:where(.entries) > :global(.entry--link.entry--studio)::after {
 		position: absolute;
 		top: 50%;
 		right: 0.9rem;
@@ -477,18 +477,18 @@
 		font-size: var(--font-size-20);
 	}
 
-	:global(.entry--link.entry--studio:hover)::after {
+	:where(.entries) > :global(.entry--link.entry--studio:hover)::after {
 		transform: translateY(-50%) translateX(0);
 		opacity: 1;
 		color: var(--color-text);
 	}
 
-	:global(.entry--link:focus-visible) {
+	:where(.entries) > :global(.entry--link:focus-visible) {
 		outline: var(--a11y-focus-width) solid var(--a11y-focus-color);
 		outline-offset: var(--a11y-focus-offset);
 	}
 
-	:global(.entry--link.entry--studio:focus-visible)::after {
+	:where(.entries) > :global(.entry--link.entry--studio:focus-visible)::after {
 		transform: translateY(-50%) translateX(0);
 		opacity: 1;
 		color: var(--color-text);
@@ -659,12 +659,12 @@
 	}
 
 	@media (max-width: 640px) {
-		:global(.entry) {
+		:where(.entries) > :global(.entry) {
 			grid-template-columns: 1fr;
 			gap: var(--space-4);
 		}
 
-		:global(.entry--studio) {
+		:where(.entries) > :global(.entry--studio) {
 			gap: var(--space-8);
 		}
 	}

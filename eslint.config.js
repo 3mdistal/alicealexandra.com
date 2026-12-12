@@ -88,6 +88,11 @@ export default defineConfig(
 		}
 	},
 	{
+		files: ['src/**/*.{js,ts,svelte}'],
+		plugins: { design },
+		rules: { 'design/scoped-styles': 'error' }
+	},
+	{
 		// The arcade games are standalone demos with their own palettes, not site UI.
 		files: [
 			'src/routes/(landing-pages)/studio/arcade/*/**',

@@ -5,7 +5,6 @@
 	import { spring } from '#lib/styles/spring.ts';
 	import { IMAGE_DOMAIN } from '#lib/utils/images.ts';
 	import type { Snippet } from 'svelte';
-	import './career.css';
 	let { children }: { children: Snippet } = $props();
 	const home = $derived(page.url.pathname === '/career');
 	const code = $derived(page.url.pathname === '/career/pull-requests');
@@ -84,6 +83,62 @@
 </main>
 
 <style>
+	main {
+		--a11y-focus-color: var(--color-text);
+		background: var(--color-reading-bg);
+		min-height: 100vh;
+		font-weight: var(--font-weight-regular);
+		line-height: 1.48;
+	}
+
+	/* Shared defaults for the child routes. Each rule stays inside this layout. */
+	h1,
+	main :global(:where(h2, h3)) {
+		font-weight: var(--font-weight-light);
+		line-height: 1.14;
+		letter-spacing: -0.035em;
+		text-wrap: pretty;
+	}
+	:where(main) :global(h2) {
+		font-style: italic;
+		font-size: clamp(var(--font-size-30), 5.2cqw, var(--font-size-48));
+	}
+	main :global(h3) {
+		font-size: clamp(var(--font-size-24), 3.6cqw, var(--font-size-36));
+	}
+	main :global(.meta) {
+		color: var(--color-text-muted);
+		font-size: clamp(var(--font-size-14), 1.85cqw, var(--font-size-18));
+	}
+	main :global(.jump) {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-8);
+		color: var(--color-reading-accent);
+		font-size: clamp(var(--font-size-14), 1.85cqw, var(--font-size-18));
+	}
+	main :global(nav a) {
+		position: relative;
+		padding-block: var(--space-8);
+		white-space: nowrap;
+	}
+	main :global(nav a:is(:hover, :focus-visible, [aria-current])) {
+		color: var(--color-accent);
+		text-decoration: none;
+	}
+	main :global(:where(.row)) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: var(--space-16);
+		border-top: var(--ui-surface-border);
+		padding-block: var(--space-20);
+		overflow-wrap: anywhere;
+	}
+	main :global(.row > .link-arrow) {
+		color: var(--color-reading-accent);
+	}
+
 	header {
 		background: var(--color-bg);
 		overflow: clip;

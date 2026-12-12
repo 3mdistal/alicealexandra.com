@@ -1,5 +1,4 @@
 <script lang="ts">
-	import '#lib/styles/prose.css';
 	import { marked } from 'marked';
 	import AudioPlayer from '#lib/components/audio-player.svelte';
 	import LinkButton from '#lib/components/ui/link-button.svelte';
@@ -388,7 +387,7 @@
 											--font-family: {section.theme.fontFamily ?? 'var(--font-sans)'};
 										"
 									>
-										<div class="section-content prose">
+										<div class="section-content" data-prose>
 											{#if index === 0}
 												<header class="tale-hero">
 													<h2 class="tale-title">{displayedTale.title}</h2>
@@ -424,7 +423,7 @@
 						--font-family: {section.theme.fontFamily ?? 'var(--font-sans)'};
 					"
 				>
-					<div class="section-content prose">
+					<div class="section-content" data-prose>
 						{#if index === 0}
 							<header class="tale-hero">
 								<nav class="tale-breadcrumb">
