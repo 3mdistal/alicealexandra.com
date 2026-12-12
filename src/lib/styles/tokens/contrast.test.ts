@@ -52,7 +52,14 @@ const HOME_PAIRS: Pair[] = ['about', 'studio', 'career', 'blog', 'news'].map((se
 // The changelog's "Removed" pills.
 const NEWS_PAIRS: Pair[] = [['--color-danger-text', ['--color-surface', '--color-bg']]];
 
-const THEME_PAIRS: Partial<Record<SiteTheme, Pair[]>> = { home: HOME_PAIRS, news: NEWS_PAIRS };
+const THEME_PAIRS: Partial<Record<SiteTheme, Pair[]>> = {
+	home: HOME_PAIRS,
+	news: NEWS_PAIRS,
+	blog: [
+		['--color-reading-text', ['--color-reading-bg']],
+		['--color-reading-muted', ['--color-reading-bg']]
+	]
+};
 
 const PROSE_PAIRS: Pair[] = [
 	...[

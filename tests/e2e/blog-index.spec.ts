@@ -1,0 +1,58 @@
+import { expect, test } from '@playwright/test';
+
+test('the blog pairs each theme with its painting and keeps the drips above the filters', async ({
+	page
+}) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/blog');
+	const bird = page.getByRole('img', { name: 'A watercolor kingfisher in flight.' });
+	const filters = page.getByRole('group', { name: 'Filter posts by category' });
+	await expect(filters).toBeVisible();
+	for (const width of [320, 510, 511, 1440]) {
+		await page.setViewportSize({ width, height: 850 });
+		for (const colorScheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme });
+			await expect
+				.poll(() =>
+					bird.evaluate((img: HTMLImageElement) =>
+						img.complete && img.naturalWidth ? img.currentSrc : ''
+					)
+				)
+				.toContain('kingfisher-' + colorScheme + '.webp');
+			await expect
+				.poll(async () => {
+					const image = await bird.boundingBox();
+					const controls = await filters.boundingBox();
+					return (
+						image &&
+						controls &&
+						image.y + image.height <= controls.y &&
+						image.x >= 0 &&
+						image.x + image.width <= width
+					);
+				})
+				.toBe(true);
+		}
+	}
+});
+
+test('category buttons filter the list by keyboard and All restores every entry', async ({
+	page
+}) => {
+	await page.goto('/blog');
+	const posts = page.getByRole('list', { name: 'Blog posts' }).getByRole('listitem');
+	const filters = page.getByRole('group', { name: 'Filter posts by category' }).getByRole('button');
+	await expect(filters.first()).toBeVisible();
+	const total = await posts.count();
+	const category = filters.nth(1);
+	const label = await category.innerText();
+	const matches = (await posts.locator('time + span').allTextContents()).filter(
+		(text) => text.trim() === label
+	).length;
+	expect(matches).toBeGreaterThan(0);
+	await category.press('Enter');
+	await expect(category).toHaveAttribute('aria-pressed', 'true');
+	await expect(posts).toHaveCount(matches);
+	await filters.first().press('Space');
+	await expect(posts).toHaveCount(total);
+});
