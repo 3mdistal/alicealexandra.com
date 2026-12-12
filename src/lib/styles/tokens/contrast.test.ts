@@ -55,6 +55,11 @@ const NEWS_PAIRS: Pair[] = [['--color-danger-text', ['--color-surface', '--color
 const THEME_PAIRS: Partial<Record<SiteTheme, Pair[]>> = {
 	home: HOME_PAIRS,
 	news: NEWS_PAIRS,
+	career: [
+		['--color-text', ['--color-reading-bg']],
+		['--color-text-muted', ['--color-reading-bg']],
+		['--color-reading-accent', ['--color-reading-bg']]
+	],
 	blog: [
 		['--color-reading-text', ['--color-reading-bg']],
 		['--color-reading-muted', ['--color-reading-bg']]

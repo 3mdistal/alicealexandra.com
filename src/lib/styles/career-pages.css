@@ -1,4 +1,4 @@
-/* Shared styles for all career detail pages (Vercel, Builder.io, etc.) */
+/* Legacy surface still used on the privacy page. */
 
 .career-detail-surface {
 	background-color: var(--color-bg);
@@ -57,12 +57,6 @@
 	line-height: var(--line-height-tight);
 }
 
-.career-detail-surface .highlight {
-	color: var(--color-accent);
-	font-weight: var(--font-weight-semibold);
-	font-family: var(--font-serif);
-}
-
 .career-detail-surface .hero-subtitle {
 	margin: 0;
 	color: var(--color-text-muted);
@@ -74,36 +68,6 @@
 	margin: 0 auto;
 	padding: var(--space-64) var(--space-32);
 	max-width: 1200px;
-}
-
-.career-detail-surface .footer {
-	margin-top: var(--space-32);
-	border-top: 1px solid var(--color-border);
-	padding: var(--space-32);
-	text-align: center;
-}
-
-.career-detail-surface .back-link {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-8);
-	transition: all var(--duration-fast) var(--ease-standard);
-	margin-bottom: var(--space-24);
-	border: 2px solid var(--color-accent);
-	border-radius: var(--radius-8);
-	background-color: transparent;
-	padding: var(--space-12) var(--space-24);
-	color: var(--color-accent);
-	font-weight: var(--font-weight-medium);
-	font-size: var(--font-size-16);
-	text-decoration: none;
-}
-
-.career-detail-surface .back-link:hover {
-	transform: translateY(-2px);
-	box-shadow: var(--shadow-1);
-	background-color: var(--color-accent);
-	color: var(--color-surface);
 }
 
 @media (min-width: 768px) {

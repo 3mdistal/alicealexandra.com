@@ -107,6 +107,9 @@
 }
 
 [data-theme='career'] {
+	--color-reading-bg: color-mix(in srgb, var(--color-warm-40) 60%, var(--color-neutral-0));
+	--color-reading-wave: var(--color-warm-100);
+	--color-reading-accent: var(--color-clay-600);
 	--color-bg: var(--color-warm-200);
 	--color-surface: var(--color-warm-50);
 	--color-surface-muted: var(--color-warm-100);
@@ -269,6 +272,9 @@
 	}
 
 	[data-theme='career'] {
+		--color-reading-bg: color-mix(in srgb, var(--color-warm-700) 40%, var(--color-neutral-950));
+		--color-reading-wave: color-mix(in srgb, var(--color-bg) 55%, var(--color-reading-bg));
+		--color-reading-accent: var(--color-warm-125);
 		--color-bg: var(--color-warm-700);
 		--color-surface: color-mix(in srgb, var(--color-bg) 92%, var(--color-neutral-0));
 		--color-surface-muted: color-mix(in srgb, var(--color-bg) 88%, var(--color-neutral-0));
