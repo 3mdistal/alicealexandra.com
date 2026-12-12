@@ -1,5 +1,4 @@
 <script lang="ts">
-	import '#lib/styles/prose.css';
 	import { onMount } from 'svelte';
 	import { gsap } from 'gsap';
 	import { page } from '$app/state';
@@ -333,7 +332,7 @@
 
 				<article class="modal-content-area">
 					{#if htmlContent}
-						<div class="prose">
+						<div data-prose>
 							{@html htmlContent}
 						</div>
 					{:else}

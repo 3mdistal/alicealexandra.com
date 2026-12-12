@@ -78,3 +78,19 @@ test('switching to a short category keeps the filters under the pointer', async 
 		}
 	}
 });
+
+test('an article has its paper background before hydration', async ({ browser }) => {
+	const page = await browser.newPage({ javaScriptEnabled: false });
+	try {
+		await page.goto('/blog');
+		await page.getByRole('list', { name: 'Blog posts' }).getByRole('link').first().click();
+		const paper = await page
+			.locator('.page-wrapper')
+			.evaluate((el) => getComputedStyle(el).backgroundColor);
+		expect(paper).not.toBe('rgba(0, 0, 0, 0)');
+		await expect(page.locator('html')).toHaveCSS('background-color', paper);
+		await expect(page.locator('body')).toHaveCSS('background-color', paper);
+	} finally {
+		await page.close();
+	}
+});

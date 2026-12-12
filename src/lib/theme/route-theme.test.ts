@@ -22,6 +22,12 @@ describe('getTheme', () => {
 });
 
 describe('getSurface', () => {
+	it('limits the article backdrop to individual posts', () => {
+		expect(getSurface('/blog/an-open-letter')).toBe('article');
+		expect(getSurface('/blog')).toBe('default');
+		expect(getSurface('/blog/')).toBe('default');
+	});
+
 	it('maps content routes to content surface', () => {
 		expect(getSurface('/studio/postcards/test')).toBe('content');
 		expect(getSurface('/studio/illustrations')).toBe('content');

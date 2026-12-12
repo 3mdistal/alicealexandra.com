@@ -104,7 +104,7 @@
 		opacity: 0;
 	}
 
-	:global(.studio-background) {
+	.studio-container :global(.studio-background) {
 		position: fixed;
 		top: 0;
 		left: 0;
@@ -121,7 +121,7 @@
 			--ink-target-opacity: 0.16;
 		}
 
-		:global(.studio-background) {
+		.studio-container :global(.studio-background) {
 			mix-blend-mode: screen;
 			filter: grayscale(1) invert(1) contrast(1.15);
 		}
