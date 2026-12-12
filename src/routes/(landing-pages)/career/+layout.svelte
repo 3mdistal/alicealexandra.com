@@ -16,7 +16,7 @@
 	] as const;
 </script>
 
-<main class="career" style:--spring={spring}>
+<main class="career-page" style:--spring={spring}>
 	<header>
 		<div class="column">
 			<div class="top">
