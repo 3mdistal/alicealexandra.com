@@ -60,6 +60,12 @@ const THEME_PAIRS: Partial<Record<SiteTheme, Pair[]>> = {
 		['--color-text-muted', ['--color-reading-bg']],
 		['--color-reading-accent', ['--color-reading-bg']]
 	],
+	studio: [
+		['--color-text', ['--color-reading-bg']],
+		['--color-text-muted', ['--color-reading-bg']],
+		['--color-accent', ['--color-reading-bg']],
+		['--color-fixed-white', ['--color-monogram']]
+	],
 	blog: [
 		['--color-reading-text', ['--color-reading-bg']],
 		['--color-reading-muted', ['--color-reading-bg']]
