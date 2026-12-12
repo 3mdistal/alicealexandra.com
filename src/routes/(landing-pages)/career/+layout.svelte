@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkArrow from '#lib/components/ui/link-arrow.svelte';
+	import WavyUnderline from '#lib/components/ui/wavy-underline.svelte';
 	import { page } from '$app/state';
 	import { spring } from '#lib/styles/spring.ts';
 	import { IMAGE_DOMAIN } from '#lib/utils/images.ts';
@@ -22,7 +24,7 @@
 				<nav aria-label="Career">
 					{#each links as [title, path], i}
 						<a href={path} aria-current={(home ? 0 : code ? 2 : 1) === i ? 'page' : undefined}
-							>{title}</a
+							>{title}<WavyUnderline /></a
 						>
 					{/each}
 				</nav>
@@ -72,7 +74,10 @@
 		{@render children()}
 		<footer>
 			{#each links as [title, path]}
-				{#if page.url.pathname !== path}<a href={path}>{title} →</a>{/if}
+				{#if page.url.pathname !== path}<a class="jump" href={path}>
+						{#if path === '/career'}<LinkArrow direction="back" />{title}{:else}{title}<LinkArrow
+							/>{/if}
+					</a>{/if}
 			{/each}
 		</footer>
 	</div>

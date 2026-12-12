@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkArrow from '#lib/components/ui/link-arrow.svelte';
 	import type { PageProps } from './$types';
 	import PullList from './pull-list.svelte';
 	import { formatMonth } from './format.ts';
@@ -23,7 +24,7 @@
 						<span class="meta"
 							>{project.article.publisher} · {formatMonth(project.article.date)}</span
 						>
-						<h3>{project.article.title} ↗</h3>
+						<h3>{project.article.title}&nbsp;<LinkArrow size="inline" direction="external" /></h3>
 					</a>
 				{/if}
 			</div>
@@ -31,7 +32,7 @@
 				<span class="meta">BuilderIO/agent-native</span>
 				<PullList pulls={project.pulls} />
 				<a class="jump" href="/career/pull-requests?q={project.term}"
-					>Search PRs for “{project.term}”</a
+					>Search PRs for “{project.term}”<LinkArrow /></a
 				>
 			</div>
 		</div>
@@ -40,21 +41,22 @@
 <section>
 	<div class="line">
 		<h2>other apps.</h2>
-		<a href="/career/pull-requests" class="jump">All pull requests</a>
+		<a href="/career/pull-requests" class="jump">All pull requests<LinkArrow /></a>
 	</div>
 	<PullList pulls={data.other} />
 </section>
 <section>
 	<div class="line">
 		<h2>more writing.</h2>
-		<a href="/career/writing" class="jump">All writing</a>
+		<a href="/career/writing" class="jump">All writing<LinkArrow /></a>
 	</div>
 	{#each data.writing as post}
 		<a class="row" href={post.url} target="_blank" rel="noreferrer"
 			><div>
 				<span class="meta">{post.publisher}{post.date ? ' · ' + formatMonth(post.date) : ''}</span>
 				<h3>{post.title}</h3>
-			</div></a
+			</div>
+			<LinkArrow direction="external" /></a
 		>
 	{/each}
 </section>

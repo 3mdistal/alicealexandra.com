@@ -35,7 +35,7 @@ test('From a project to its public changes and back to writing', async ({ page }
 	await expect(page.getByRole('heading', { name: 'Builder.io' })).toBeVisible();
 });
 
-test('Career navigation leaves room for the site menu', async ({ page }) => {
+test('Career navigation and pull request arrows fit across screen sizes', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.goto('/career');
 	await page.evaluate(() => document.fonts.ready);
@@ -51,6 +51,17 @@ test('Career navigation leaves room for the site menu', async ({ page }) => {
 				return !!a && !!b && (a.x + a.width <= b.x || a.y >= b.y + b.height);
 			})
 			.toBe(true);
+		const arrows = page.locator('main li a .link-arrow');
+		expect(
+			await arrows.evaluateAll(
+				(icons) =>
+					icons.length > 0 &&
+					icons.every((icon) => {
+						const bounds = icon.getBoundingClientRect();
+						return bounds.width > 0 && bounds.right <= window.innerWidth;
+					})
+			)
+		).toBe(true);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 			width
 		);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import WavyUnderline from '#lib/components/ui/wavy-underline.svelte';
 	import { page } from '$app/state';
 	import type { PageProps } from './$types';
 	import { afterNavigate, replaceState } from '$app/navigation';
@@ -46,7 +47,7 @@
 			aria-pressed={org === value}
 			onclick={() => {
 				filter(query, value);
-			}}>{value === 'vercel' ? 'Vercel' : value}</button
+			}}>{value === 'vercel' ? 'Vercel' : value}<WavyUnderline /></button
 		>
 	{/each}
 </div>
@@ -120,11 +121,18 @@
 		cursor: pointer;
 		color: var(--color-text-muted);
 	}
-	button:is(:hover, [aria-pressed='true']),
+	.filters button {
+		position: relative;
+		padding-block: var(--space-8);
+	}
+	.filters button:is(:hover, :focus-visible, [aria-pressed='true']) {
+		color: var(--color-reading-accent);
+	}
+	.toggle:is(:hover, :focus-visible),
 	.clear {
 		color: var(--color-reading-accent);
-		text-decoration: underline wavy;
-		text-underline-offset: var(--space-8);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
 	}
 	.search {
 		gap: var(--space-12);

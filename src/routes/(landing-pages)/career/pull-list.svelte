@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkArrow from '#lib/components/ui/link-arrow.svelte';
 	import type { Pull } from './format.ts';
 	let { pulls, archive = false }: { pulls: Pull[]; archive?: boolean } = $props();
 </script>
@@ -19,7 +20,8 @@
 							>{pull.repo} · <time datetime={pull.merged}>{pull.merged.slice(0, 10)}</time></span
 						>{/if}
 				</span>
-			</a>
+				<LinkArrow direction="external" /></a
+			>
 		</li>
 	{/each}
 </ul>

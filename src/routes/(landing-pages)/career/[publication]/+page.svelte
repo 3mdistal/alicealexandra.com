@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkArrow from '#lib/components/ui/link-arrow.svelte';
+	import WavyUnderline from '#lib/components/ui/wavy-underline.svelte';
 	import type { PageProps } from './$types';
 	import { formatMonth } from '../format.ts';
 	let { data }: PageProps = $props();
@@ -19,7 +21,7 @@
 	<nav aria-label="Publications">
 		{#each [{ slug: 'writing', name: 'All' }, ...data.publications] as pub}
 			<a href="/career/{pub.slug}" aria-current={data.current === pub.slug ? 'page' : undefined}
-				>{pub.name}</a
+				>{pub.name}<WavyUnderline /></a
 			>
 		{/each}
 	</nav>
@@ -41,10 +43,11 @@
 							>
 							<h3>{post.title}</h3>
 						</div>
+						<LinkArrow direction="external" />
 					</a>
 				{:else}<p>There’s no writing available here right now.</p>{/each}
 				{#if all && group.articles.length > 4}
-					<a class="jump" href="/career/{group.slug}">All {group.name} writing</a>
+					<a class="jump" href="/career/{group.slug}">All {group.name} writing<LinkArrow /></a>
 				{/if}
 			</section>
 		{/each}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkArrow from '#lib/components/ui/link-arrow.svelte';
+	import WavyUnderline from '#lib/components/ui/wavy-underline.svelte';
 	import { onMount } from 'svelte';
 	import type { BlogPostMeta } from '#lib/content/blog.ts';
 	import { spring } from '#lib/styles/spring.ts';
@@ -24,9 +26,7 @@
 			{#each [null, ...categories] as item (item)}
 				<button type="button" aria-pressed={category === item} onclick={() => (category = item)}>
 					{item ?? 'All'}
-					<svg aria-hidden="true" viewBox="0 0 48 8" preserveAspectRatio="none">
-						<path d="M1 4 Q7 -1 13 4 T25 4 T37 4 Q42 0 47 4" vector-effect="non-scaling-stroke" />
-					</svg>
+					<WavyUnderline />
 				</button>
 			{/each}
 		</div>
@@ -45,9 +45,7 @@
 						<h2>{post.title}</h2>
 						{#if post.subtitle}<p>{post.subtitle}</p>{/if}
 					</div>
-					<svg class="arrow" aria-hidden="true" viewBox="0 0 28 22"
-						><path d="M1 11H25M16 2l9 9-9 9" /></svg
-					>
+					<LinkArrow size="large" />
 				</a>
 			</li>
 		{/each}
@@ -82,29 +80,8 @@
 		color: var(--color-reading-muted);
 		font-size: clamp(var(--font-size-14), 2.25cqw, var(--font-size-20));
 	}
-	svg {
-		fill: none;
-		stroke: currentColor;
-		stroke-linecap: round;
-		stroke-width: 1.5;
-	}
-	button svg {
-		position: absolute;
-		bottom: 0;
-		left: 0;
-		opacity: 0;
-		transition: opacity var(--duration-fast) var(--ease-standard);
-		width: 100%;
-		height: var(--space-8);
-	}
-	button:hover svg {
-		opacity: 0.5;
-	}
 	button[aria-pressed='true'] {
 		color: var(--color-reading-text);
-	}
-	button[aria-pressed='true'] svg {
-		opacity: 1;
 	}
 	ul {
 		padding-bottom: var(--space-80);
@@ -148,21 +125,9 @@
 		font: italic var(--font-weight-light)
 			clamp(var(--font-size-16), 2.6cqw, var(--font-size-24))/1.32 var(--font-serif);
 	}
-	.arrow {
-		opacity: 0.65;
-		transition:
-			translate var(--duration-slower) var(--spring),
-			opacity var(--duration-fast) var(--ease-standard);
-		stroke-width: 1.35;
-		width: clamp(var(--space-20), 3.4cqw, var(--space-32));
-	}
 	a:is(:hover, :focus-visible) {
 		color: inherit;
 		text-decoration: none;
-	}
-	a:is(:hover, :focus-visible) .arrow {
-		translate: var(--space-6) 0;
-		opacity: 1;
 	}
 	@container (max-width: 480px) {
 		.filters {

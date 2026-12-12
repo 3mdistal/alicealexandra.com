@@ -28,34 +28,16 @@
 		color: var(--color-reading-accent);
 		font-size: clamp(var(--font-size-14), 1.85cqw, var(--font-size-18));
 	}
-	& .jump::after {
-		transition: translate var(--duration-slower) var(--spring, var(--ease-standard));
-		content: '→';
-	}
-	& .jump:is(:focus-visible, :hover)::after {
-		translate: var(--space-4) 0;
-	}
 	& nav a {
 		position: relative;
 		padding-block: var(--space-8);
 		white-space: nowrap;
 	}
-	& nav a:is(:hover, [aria-current]) {
+	& nav a:is(:hover, :focus-visible, [aria-current]) {
 		color: var(--color-accent);
 		text-decoration: none;
 	}
-	& nav a:is(:hover, [aria-current])::after {
-		position: absolute;
-		bottom: 0;
-		left: 0;
-		mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 8' preserveAspectRatio='none'%3E%3Cpath d='M1 4 Q7 -1 13 4 T25 4 T37 4 Q42 0 47 4' stroke='black' stroke-width='1.5' fill='none'/%3E%3C/svg%3E")
-			center / 100% 100% no-repeat;
-		background: currentColor;
-		width: 100%;
-		height: var(--space-8);
-		content: '';
-	}
-	& .row {
+	& :where(.row) {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
@@ -64,13 +46,7 @@
 		padding-block: var(--space-20);
 		overflow-wrap: anywhere;
 	}
-	& .row::after {
-		transition: translate var(--duration-slower) var(--spring, var(--ease-standard));
-		content: '↗';
+	& .row > .link-arrow {
 		color: var(--color-reading-accent);
-		font-size: var(--font-size-20);
-	}
-	& .row:is(:focus-visible, :hover)::after {
-		translate: var(--space-4) calc(-1 * var(--space-4));
 	}
 }
