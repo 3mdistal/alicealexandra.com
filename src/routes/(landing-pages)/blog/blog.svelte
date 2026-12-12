@@ -59,7 +59,7 @@
 		--a11y-focus-color: var(--color-reading-text);
 		container-type: inline-size;
 		margin: auto;
-		padding: 0 7% var(--space-80);
+		padding-inline: 7%;
 		max-width: calc(var(--content-column) + 14%);
 		color: var(--color-reading-text);
 		font-weight: var(--font-weight-regular);
@@ -107,6 +107,11 @@
 		opacity: 1;
 	}
 	ul {
+		padding-bottom: var(--space-80);
+		/* Keep the filters in place when a shorter list would otherwise
+		   push the current scroll position past the end of the page. */
+		min-height: 100vh;
+		overflow-anchor: none;
 		list-style: none;
 	}
 	li {
@@ -161,8 +166,13 @@
 	}
 	@container (max-width: 480px) {
 		.filters {
-			column-gap: var(--space-8);
+			column-gap: var(--space-6);
 			justify-content: space-between;
+			/* Leave room for the fixed menu as the filters scroll past it. */
+			padding-inline-end: calc(var(--space-80) - 7vw);
+		}
+		button {
+			font-size: clamp(var(--font-size-12), 3.75vw, var(--font-size-14));
 		}
 		a {
 			grid-template-columns: minmax(0, 1fr) auto;

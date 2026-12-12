@@ -56,3 +56,25 @@ test('category buttons filter the list by keyboard and All restores every entry'
 	await filters.first().press('Space');
 	await expect(posts).toHaveCount(total);
 });
+
+test('switching to a short category keeps the filters under the pointer', async ({ page }) => {
+	await page.goto('/blog');
+	const buttons = page.getByRole('group', { name: 'Filter posts by category' }).getByRole('button');
+	const all = buttons.first();
+	await expect(all).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+	// The CI fixture has a single post. Even a list that short should let the
+	// reader bring the buttons to the top and keep them there between clicks.
+	for (const width of [1490, 390, 320]) {
+		await page.setViewportSize({ width, height: 840 });
+		await all.evaluate((button) => button.scrollIntoView({ block: 'start' }));
+		const top = () => all.evaluate((button) => button.getBoundingClientRect().top);
+		await expect.poll(top).toBeLessThan(1);
+		const initial = await top();
+		for (const button of [...(await buttons.all()).slice(1), all]) {
+			await button.click();
+			await expect(button).toHaveAttribute('aria-pressed', 'true');
+			expect(Math.abs((await top()) - initial)).toBeLessThan(1);
+		}
+	}
+});
