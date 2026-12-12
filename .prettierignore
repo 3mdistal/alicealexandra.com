@@ -11,3 +11,6 @@ archived/
 
 # Beads export/snapshots (if present)
 .beads.*
+
+# Public PR snapshot, one merge per line
+src/lib/server/career/pulls.json

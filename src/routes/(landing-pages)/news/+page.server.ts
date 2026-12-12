@@ -1,3 +1,4 @@
+import { loadParasail } from '#lib/server/career/archive.ts';
 import { loadPostsMeta } from '#lib/content/blog.server.ts';
 import { loadPublications } from '#lib/content/career.ts';
 import { loadBuilderSnapshot } from '#lib/content/builder.ts';
@@ -5,10 +6,11 @@ import { loadBuilderSnapshot } from '#lib/content/builder.ts';
 export const prerender = true;
 
 export async function load() {
-	const [blogPosts, publications, builderSnapshot] = await Promise.all([
+	const [blogPosts, publications, builderSnapshot, parasail] = await Promise.all([
 		loadPostsMeta(),
 		loadPublications(),
-		loadBuilderSnapshot()
+		loadBuilderSnapshot(),
+		loadParasail()
 	]);
 
 	const blogEntries = blogPosts
@@ -49,8 +51,18 @@ export async function load() {
 			external: true
 		}));
 
-	const careerEntries = [...publicationEntries, ...builderEntries].sort((a, b) =>
-		b.date.localeCompare(a.date)
+	const parasailEntries = parasail.map((post) => ({
+		id: 'career-parasail-' + post.url,
+		date: post.date,
+		area: 'career',
+		category: 'Parasail Blog',
+		action: 'added',
+		title: post.title,
+		href: post.url,
+		external: true
+	}));
+	const careerEntries = [...publicationEntries, ...builderEntries, ...parasailEntries].sort(
+		(a, b) => b.date.localeCompare(a.date)
 	);
 
 	return {
