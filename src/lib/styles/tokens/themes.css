@@ -87,6 +87,10 @@
 }
 
 [data-theme='studio'] {
+	--color-reading-bg: color-mix(in srgb, var(--color-bg) 28%, var(--color-surface));
+	--color-reading-wave: var(--color-indigo-350);
+	--color-print: var(--color-neutral-50);
+	--color-monogram: var(--color-slate-750);
 	--color-bg: var(--color-indigo-250);
 	--color-surface: var(--color-neutral-0);
 	--color-surface-muted: var(--color-cloud-60);
@@ -252,6 +256,9 @@
 	}
 
 	[data-theme='studio'] {
+		--color-reading-bg: color-mix(in srgb, var(--color-bg) 62%, var(--color-steel-950));
+		--color-reading-wave: var(--color-slate-700);
+		--color-print: var(--color-slate-700);
 		--color-bg: var(--color-slate-750);
 		--color-surface: color-mix(in srgb, var(--color-bg) 92%, var(--color-neutral-0));
 		--color-surface-muted: color-mix(in srgb, var(--color-bg) 86%, var(--color-neutral-0));

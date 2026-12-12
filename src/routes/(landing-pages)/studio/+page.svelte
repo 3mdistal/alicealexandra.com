@@ -1,35 +1,11 @@
 <script lang="ts">
 	import StudioCard from './studio-card.svelte';
 	import OptimizedImage from '#lib/components/ui/optimized-image.svelte';
-	import gsap from 'gsap';
-	import type { StudioCard as StudioCardType } from '#lib/content/studio.ts';
 	import { IMAGE_DOMAIN } from '#lib/utils/images.ts';
+	import { spring } from '#lib/styles/spring.ts';
+	import type { PageProps } from './$types';
 
-	export let data;
-
-	const cards: StudioCardType[] = data.cards ?? [];
-
-	function populate(_node: HTMLElement) {
-		const cssOpacity = getComputedStyle(_node).getPropertyValue('--ink-target-opacity').trim();
-		const targetOpacity = Number.parseFloat(cssOpacity);
-		const finalOpacity = Number.isFinite(targetOpacity) ? targetOpacity : 0.4;
-
-		const tl = gsap.timeline();
-		tl.to('.card-div', { opacity: 1, duration: 0.5 })
-			.fromTo(
-				'.studio-background',
-				{ opacity: 0 },
-				{ opacity: 1, duration: 0.4, ease: 'power2.inOut' }
-			)
-			.to('.studio-background', { opacity: finalOpacity, duration: 0.8, ease: 'power2.inOut' })
-			.fromTo('.card-div > *', { opacity: 0 }, { opacity: 1, stagger: 0.1 }, '<');
-
-		return {
-			destroy() {
-				tl.kill();
-			}
-		};
-	}
+	let { data }: PageProps = $props();
 </script>
 
 <svelte:head>
@@ -68,85 +44,179 @@
 	<meta name="twitter:image:alt" content="The studio page of alicealexandra.com." />
 </svelte:head>
 
-<div class="studio-container" use:populate>
-	<h1 class="studio-title">studio</h1>
+<main style:--spring={spring}>
+	<header>
+		<OptimizedImage
+			src="https://{IMAGE_DOMAIN}/studio/ink.png"
+			alt=""
+			class="handwriting"
+			sizes="100vw"
+		/>
+		<div class="column">
+			<a href="/">tempo immaterial</a>
+			<div class="scene">
+				<h1>studio.</h1>
+				<svg viewBox="0 0 1000 264" aria-hidden="true">
+					<path
+						fill="var(--color-reading-wave)"
+						d="M-5000 86H-280Q-130 86 0 125C432 256 634 12 1020 102Q1190 142 1320 142H6000V270H-5000Z"
+					/>
+					<path
+						fill="var(--color-reading-bg)"
+						d="M-5000 132H-280Q-130 132 0 160C396 244 660 47 1020 102Q1190 128 1320 128H6000V270H-5000Z"
+					/>
+				</svg>
+				<img
+					src="/images/studio/inkwell.webp"
+					alt="A watercolor magpie quill and an inkwell spilling blue ink."
+					width="960"
+					height="640"
+					fetchpriority="high"
+				/>
+			</div>
+		</div>
+	</header>
 
-	<OptimizedImage
-		src="https://{IMAGE_DOMAIN}/studio/ink.png"
-		alt=""
-		class="studio-background"
-		sizes="100vw"
-	/>
-
-	<div class="break"></div>
-
-	<div class="card-div">
-		{#each cards as card}
-			<StudioCard {card} />
+	<ul aria-label="Studio collections">
+		{#each data.cards as card (card.id)}
+			<li><StudioCard {card} /></li>
+		{:else}
+			<li>The studio is empty for now.</li>
 		{/each}
-	</div>
-
-	<div class="break"></div>
-</div>
+	</ul>
+</main>
 
 <style>
-	.studio-container {
+	main {
+		--a11y-focus-color: var(--color-text);
+		background: var(--color-reading-bg);
+		min-height: 100vh;
+	}
+	header {
 		position: relative;
-		--ink-target-opacity: 0.4;
-		background-color: var(--color-bg);
-		min-height: 100lvh;
-		overflow: hidden;
+		margin-bottom: calc(-1 * var(--landing-wave-overlap));
+		background: var(--color-bg);
+		isolation: isolate;
+		overflow: clip;
 	}
-
-	.studio-title {
+	header :global(.handwriting) {
 		position: absolute;
-		scale: 0;
-		opacity: 0;
-	}
-
-	.studio-container :global(.studio-background) {
-		position: fixed;
-		top: 0;
-		left: 0;
-		opacity: 0;
-		z-index: 0;
+		opacity: 0.14;
+		z-index: -1;
+		mask-image: linear-gradient(105deg, transparent 12%, var(--color-fixed-black) 70%);
+		inset: 0;
 		width: 100%;
-		height: 100vh;
+		height: 100%;
 		object-fit: cover;
 		pointer-events: none;
 	}
-
-	@media (prefers-color-scheme: dark) {
-		.studio-container {
-			--ink-target-opacity: 0.16;
-		}
-
-		.studio-container :global(.studio-background) {
-			mix-blend-mode: screen;
-			filter: grayscale(1) invert(1) contrast(1.15);
-		}
+	.column,
+	ul {
+		margin: auto;
+		width: 86%;
+		max-width: calc(var(--content-column) + var(--space-160));
 	}
-
-	.break {
-		height: 3rem;
+	.column {
+		container-type: inline-size;
 	}
-
-	.card-div {
-		display: flex;
+	header a {
+		display: inline-block;
+		margin-block: var(--space-24);
+		font: var(--font-weight-light) clamp(var(--font-size-14), 2cqw, var(--font-size-20))
+			var(--font-serif);
+		letter-spacing: 0.23em;
+	}
+	.scene {
 		position: relative;
-		flex-wrap: wrap;
-		justify-content: center;
-		align-items: flex-start;
-		gap: var(--space-48);
-		opacity: 0;
-		z-index: 1;
+		margin-top: max(var(--space-24), 9cqw - var(--space-48));
 	}
-
-	@media (min-width: 640px) {
-		.card-div {
-			justify-content: center;
-			padding-right: var(--space-40);
-			padding-left: var(--space-40);
+	h1 {
+		position: absolute;
+		top: 0;
+		left: -0.4cqw;
+		font: italic var(--font-weight-light) var(--landing-title-size)/1.06 var(--font-serif);
+		letter-spacing: -0.042em;
+	}
+	svg {
+		width: 100%;
+		overflow: visible;
+	}
+	img {
+		position: absolute;
+		top: -7cqw;
+		right: 5%;
+		transform-origin: 30% 80%;
+		width: 47%;
+	}
+	ul {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--space-64) clamp(var(--space-32), 5vw, var(--space-64));
+		padding-block: var(--space-24) var(--space-128);
+		list-style: none;
+	}
+	li {
+		--tilt: -1.6deg;
+	}
+	li:nth-child(3n + 2) {
+		--tilt: 1.8deg;
+	}
+	li:nth-child(3n) {
+		--tilt: -0.75deg;
+	}
+	@media (min-width: 960px) {
+		li:nth-child(3n + 2) {
+			padding-top: var(--space-32);
+		}
+	}
+	@media (max-width: 959px) {
+		ul {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@media (max-width: 619px) {
+		ul {
+			grid-template-columns: 1fr;
+			row-gap: var(--space-48);
+			padding-top: var(--space-32);
+			max-width: 26rem;
+		}
+		.scene {
+			margin-top: max(var(--space-40), 10cqw);
+		}
+		h1 {
+			font-size: min(var(--landing-title-size), var(--font-size-48));
+		}
+		img {
+			top: -10cqw;
+			right: -3%;
+			width: 52%;
+		}
+	}
+	@media (prefers-color-scheme: dark) {
+		header :global(.handwriting) {
+			opacity: 0.19;
+			mix-blend-mode: screen;
+			filter: grayscale(1) invert(1);
+		}
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		img {
+			animation: dip 2s var(--spring);
+		}
+		header :global(.handwriting) {
+			animation: wash var(--duration-slower) var(--ease-standard);
+		}
+	}
+	@keyframes dip {
+		from {
+			transform: rotate(-7deg) translateY(-5%) scale(0.92);
+			opacity: 0;
+		}
+	}
+	@keyframes wash {
+		from {
+			opacity: 0;
 		}
 	}
 </style>
