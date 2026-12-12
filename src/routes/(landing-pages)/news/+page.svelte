@@ -1,671 +1,411 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { marked } from 'marked';
-	import Card from '#lib/components/ui/card.svelte';
-	import Pill from '#lib/components/ui/pill.svelte';
-	import {
-		STUDIO_NEWS,
-		type NewsMainTab,
-		type StudioNewsAction,
-		type StudioNewsCategory
-	} from '#lib/news/updates.ts';
+	import { spring } from '#lib/styles/spring.ts';
+	import WavyUnderline from '#lib/components/ui/wavy-underline.svelte';
+	import LinkArrow from '#lib/components/ui/link-arrow.svelte';
+	import type { NewsMainTab, StudioNewsCategory } from '#lib/news/updates.ts';
 	import { parseChangelogSummaries } from '#lib/news/site-changelog.ts';
-
-	export let data: { blogEntries?: any[]; careerEntries?: any[] };
-
-	// Read the CHANGELOG.md content
 	import changelog from '../../../../CHANGELOG.md?raw';
+	import type { PageProps } from './$types';
 
-	const GITHUB_REPO = '3mdistal/alicealexandra.com';
-
-	const MAIN_TABS: Array<{ id: NewsMainTab; label: string }> = [
-		{ id: 'about', label: 'About' },
-		{ id: 'studio', label: 'Studio' },
-		{ id: 'career', label: 'Career' },
-		{ id: 'blog', label: 'Blog' },
-		{ id: 'site', label: 'Site' }
-	];
-
-	const STUDIO_TABS: Array<{ id: 'all' | StudioNewsCategory; label: string }> = [
-		{ id: 'all', label: 'All' },
-		{ id: 'hfc', label: 'Hymns for Calliope' },
-		{ id: 'postcards', label: 'Postcards' },
-		{ id: 'tall-tales', label: 'Tall Tales' }
-	];
-
-	const STUDIO_CATEGORY_LABEL: Record<StudioNewsCategory, string> = {
+	let { data }: PageProps = $props();
+	const sections = ['all', 'studio', 'career', 'blog', 'site'] as const;
+	const collections: Record<StudioNewsCategory, string> = {
 		hfc: 'Hymns for Calliope',
 		postcards: 'Postcards',
 		'tall-tales': 'Tall Tales'
 	};
-
-	let activeTab: NewsMainTab = 'studio';
-	let activeStudioFilter: 'all' | StudioNewsCategory = 'all';
-	let showFullChangelog = false;
-
-	function getStudioHref(entry: (typeof STUDIO_NEWS)[number]): string | null {
-		return entry.href || null;
-	}
-
-	function getStudioTitle(entry: (typeof STUDIO_NEWS)[number]): string {
-		return entry.title;
-	}
-
-	function studioActionLabel(action: StudioNewsAction): string {
-		if (action === 'added') return 'Added';
-		if (action === 'edited') return 'Edited';
-		return 'Removed';
-	}
-
-	function linkifyGithubPrRefs(markdown: string): string {
-		// Convert "(#123)" → "([#123](https://github.com/<repo>/pull/123))"
-		// Keeps the changelog readable in raw markdown while rendering clickable links on /news.
-		return markdown.replace(/\(#(\d+)\)/g, (_match, prNumber: string) => {
-			return `([#${prNumber}](https://github.com/${GITHUB_REPO}/pull/${prNumber}))`;
-		});
-	}
-
-	// Parse markdown to HTML
-	const changelogHtml = marked.parse(linkifyGithubPrRefs(changelog));
-
-	// Summaries should be plain text (no linkified markdown artifacts).
-	// Full changelog rendering below keeps linkification.
-	const siteSummaries = parseChangelogSummaries(changelog);
-
-	function isMainTab(value: string | null): value is NewsMainTab {
-		return (
-			value === 'about' ||
-			value === 'studio' ||
-			value === 'career' ||
-			value === 'blog' ||
-			value === 'site'
-		);
-	}
-
-	function isStudioFilter(value: string | null): value is 'all' | StudioNewsCategory {
-		return value === 'all' || value === 'hfc' || value === 'postcards' || value === 'tall-tales';
-	}
-
-	function syncUrlParams() {
-		if (typeof window === 'undefined') return;
-		const url = new URL(window.location.href);
-		url.searchParams.set('tab', activeTab);
-		if (activeTab === 'studio') url.searchParams.set('studio', activeStudioFilter);
-		else url.searchParams.delete('studio');
-
-		if (activeTab === 'site' && showFullChangelog) url.searchParams.set('site', 'full');
-		else url.searchParams.delete('site');
-		window.history.replaceState({}, '', url.toString());
-	}
-
-	function setActiveTab(tab: NewsMainTab) {
-		activeTab = tab;
-		if (tab !== 'site') showFullChangelog = false;
-		syncUrlParams();
-	}
-
-	function setStudioFilter(filter: 'all' | StudioNewsCategory) {
-		activeStudioFilter = filter;
-		syncUrlParams();
-	}
-
-	function formatDate(isoDate: string): string {
-		const d = new Date(`${isoDate}T00:00:00`);
-		return new Intl.DateTimeFormat('en-US', {
-			year: 'numeric',
-			month: 'short',
-			day: 'numeric'
-		}).format(d);
-	}
-
-	$: studioEntries =
-		activeStudioFilter === 'all'
-			? STUDIO_NEWS
-			: STUDIO_NEWS.filter((e) => e.category === activeStudioFilter);
-
-	onMount(() => {
-		const params = new URLSearchParams(window.location.search);
-		const tab = params.get('tab');
-		const studio = params.get('studio');
-		const site = params.get('site');
-
-		if (isMainTab(tab)) activeTab = tab;
-		if (isStudioFilter(studio)) activeStudioFilter = studio;
-		if (activeTab === 'site') showFullChangelog = site === 'full';
-
-		// Normalize (removes invalid params / ensures defaults are reflected)
-		syncUrlParams();
+	const filters = ['all', ...(Object.keys(collections) as StudioNewsCategory[])] as const;
+	const dates = new Intl.DateTimeFormat('en-US', {
+		month: 'short',
+		day: 'numeric',
+		year: 'numeric',
+		timeZone: 'UTC'
 	});
+	const summaries = parseChangelogSummaries(changelog);
+	const fullLog = $derived(
+		marked.parse(
+			changelog.replace(
+				/\(#(\d+)\)/g,
+				'([#$1](https://github.com/3mdistal/alicealexandra.com/pull/$1))'
+			),
+			{ async: false }
+		)
+	);
+
+	// Prerender the complete feed. Apply saved filters once the browser URL is available.
+	let ready = $state(false);
+	onMount(() => {
+		ready = true;
+	});
+	const params = $derived(
+		ready ? (page.shallow?.url ?? page.url).searchParams : new URLSearchParams()
+	);
+	const tab = $derived(
+		params.get('tab') === 'about'
+			? 'about'
+			: (sections.find((s) => s === params.get('tab')) ?? 'all')
+	);
+	const collection = $derived(filters.find((c) => c === params.get('studio')) ?? 'all');
+	const showFull = $derived(params.get('site') === 'full');
+	const entries = $derived(
+		data.entries.filter(
+			(e) =>
+				tab === 'all' ||
+				(e.area === tab && (tab !== 'studio' || collection === 'all' || e.category === collection))
+		)
+	);
+
+	function select(
+		section: NewsMainTab | 'all',
+		studio: StudioNewsCategory | 'all' = 'all',
+		full = false
+	) {
+		const url = new URL(page.url.href);
+		for (const name of ['tab', 'studio', 'site']) url.searchParams.delete(name);
+		if (section !== 'all') url.searchParams.set('tab', section);
+		if (section === 'studio' && studio !== 'all') url.searchParams.set('studio', studio);
+		if (section === 'site' && full) url.searchParams.set('site', 'full');
+		return goto(url, { shallow: true, replace: true, state: page.state });
+	}
 </script>
 
 <svelte:head>
 	<title>News</title>
-	<meta name="description" content="Recent changes and updates to Tempo Immaterial." />
+	<meta
+		name="description"
+		content="New writing, studio work and updates from Alice Alexandra Moore."
+	/>
 </svelte:head>
 
-<div class="container">
-	<h1>News</h1>
-	<div class="tabs" role="tablist" aria-label="News sections">
-		{#each MAIN_TABS as tab (tab.id)}
-			<button
-				type="button"
-				class="tab-button"
-				class:active={activeTab === tab.id}
-				role="tab"
-				aria-selected={activeTab === tab.id}
-				tabindex={activeTab === tab.id ? 0 : -1}
-				on:click={() => setActiveTab(tab.id)}
-			>
-				{tab.label}
-			</button>
-		{/each}
-	</div>
+<main style:--spring={spring}>
+	<header>
+		<div class="column">
+			<a href="/">tempo immaterial</a>
+			<div class="scene">
+				<h1>news.</h1>
+				<svg viewBox="0 0 1000 254" aria-hidden="true">
+					<path
+						fill="var(--color-reading-wave)"
+						d="M-5000 115H-200 Q-90 115 10 145C328 243 605 15 1010 115Q1160 149 1320 149H6000V260H-5000Z"
+					/>
+					<path
+						fill="var(--color-reading-bg)"
+						d="M-5000 115H-200 Q-90 115 10 145C328 267 605 25 1010 151Q1160 197 1320 197H6000V260H-5000Z"
+					/>
+					<g class="postmark">
+						{#each [0, 14, 28] as offset}
+							<path transform="translate(0 {offset})" d="M325 67c65 45 88 -32 160 0s95 -32 163 0" />
+						{/each}
+					</g>
+				</svg>
+				<img
+					src="/images/news/letter.webp"
+					width="900"
+					height="600"
+					alt="A sealed envelope with handwritten letters and a sprig of eucalyptus."
+					fetchpriority="high"
+				/>
+			</div>
+		</div>
+	</header>
 
-	<div class="panel">
-		{#if activeTab === 'studio'}
-			<div class="subtabs" role="tablist" aria-label="Studio filters">
-				{#each STUDIO_TABS as tab (tab.id)}
-					<button
-						type="button"
-						class="subtab-button"
-						class:active={activeStudioFilter === tab.id}
-						role="tab"
-						aria-selected={activeStudioFilter === tab.id}
-						tabindex={activeStudioFilter === tab.id ? 0 : -1}
-						on:click={() => setStudioFilter(tab.id)}
+	<div class="feed">
+		<div class="filters" role="group" aria-label="Filter news" class:ready>
+			{#each sections as section}
+				<button aria-pressed={tab === section} onclick={() => select(section)}
+					>{section === 'all'
+						? 'Latest'
+						: section[0]?.toUpperCase() + section.slice(1)}<WavyUnderline /></button
+				>
+			{/each}
+		</div>
+		{#if tab === 'studio'}
+			<div class="filters secondary" role="group" aria-label="Studio collections">
+				{#each filters as name}
+					<button aria-pressed={collection === name} onclick={() => select('studio', name)}
+						>{name === 'all' ? 'All' : collections[name]}<WavyUnderline /></button
 					>
-						{tab.label}
-					</button>
 				{/each}
 			</div>
+		{/if}
 
-			<section class="entries" aria-label="Studio updates">
-				{#if studioEntries.length === 0}
-					<p class="coming-soon">No Studio updates yet.</p>
-				{:else}
-					{#each studioEntries as entry (entry.id)}
-						{@const href = getStudioHref(entry)}
-						{@const title = getStudioTitle(entry)}
-						{@const action = entry.action}
-						{@const categoryLabel = STUDIO_CATEGORY_LABEL[entry.category]}
-
-						{#if href}
-							<Card
-								as="a"
-								className="entry entry--link entry--studio"
-								interactive
-								{href}
-								aria-label={`${studioActionLabel(action)} • ${categoryLabel}: ${title}`}
-							>
-								<div class="entry-left">
-									<time class="entry-date" datetime={entry.date}>{formatDate(entry.date)}</time>
-									<div class="entry-meta" aria-hidden="true">
-										<span class="entry-category">{categoryLabel}</span>
-										<Pill tone={action} strong>{studioActionLabel(action)}</Pill>
-									</div>
-								</div>
-								<div class="entry-body">
-									<p class="entry-heading">{title}</p>
-								</div>
-							</Card>
-						{:else}
-							<Card as="article" className="entry entry--studio">
-								<div class="entry-left">
-									<time class="entry-date" datetime={entry.date}>{formatDate(entry.date)}</time>
-									<div class="entry-meta" aria-hidden="true">
-										<span class="entry-category">{categoryLabel}</span>
-										<Pill tone={action} strong>{studioActionLabel(action)}</Pill>
-									</div>
-								</div>
-								<div class="entry-body">
-									<p class="entry-heading">{title}</p>
-								</div>
-							</Card>
-						{/if}
+		{#if tab === 'site'}
+			<button
+				class="toggle"
+				aria-expanded={showFull}
+				onclick={() => select('site', 'all', !showFull)}
+				>{showFull ? 'Hide full changelog' : 'View full changelog'}<WavyUnderline /></button
+			>
+			{#if showFull}
+				<div data-prose>{@html fullLog}</div>
+			{:else}
+				<ul aria-label="Site updates">
+					{#each summaries as item (item.id)}
+						<li class="update">
+							<time datetime={item.dateIso}>{dates.format(new Date(item.dateIso))}</time>
+							<div>
+								{#each item.items as bullet}<p>{@html bullet}</p>{:else}<p>
+										{item.summary || 'Site update'}
+									</p>{/each}
+							</div>
+						</li>
+					{:else}<li>No site updates yet.</li>
 					{/each}
-				{/if}
-			</section>
-		{:else if activeTab === 'about'}
-			<p class="coming-soon">
-				Coming soon. (Life events, books, movies, and other personal notes.)
-			</p>
-		{:else if activeTab === 'career'}
-			<section class="entries" aria-label="Career articles">
-				{#if !data.careerEntries || data.careerEntries.length === 0}
-					<p class="coming-soon">No career articles yet.</p>
-				{:else}
-					{#each data.careerEntries as entry (entry.id)}
-						<Card
-							as="a"
-							href={entry.href}
-							className="entry entry--link entry--studio"
-							aria-label={`Added • ${entry.category}: ${entry.title}`}
+				</ul>
+			{/if}
+		{:else if tab === 'about'}
+			<p>Coming soon. Life events, books, movies, and other personal notes.</p>
+		{:else}
+			<ul aria-label="Latest updates">
+				{#each entries as entry (entry.id)}
+					{@const category = entry.area === 'studio' ? collections[entry.category] : entry.category}
+					<li>
+						<svelte:element
+							this={entry.href ? 'a' : 'article'}
+							class="entry"
+							href={entry.href || undefined}
 							target={entry.external ? '_blank' : undefined}
 							rel={entry.external ? 'noopener noreferrer' : undefined}
 						>
-							<div class="entry-left">
-								<time class="entry-date" datetime={entry.date}>{formatDate(entry.date)}</time>
-								<div class="entry-meta" aria-hidden="true">
-									<span class="entry-category">{entry.category}</span>
-									<Pill tone="added" strong>Added</Pill>
-								</div>
+							<div class="meta">
+								<time datetime={entry.date}>{dates.format(new Date(entry.date))}</time>
+								<span class={entry.area}
+									>{category}{entry.action === 'edited'
+										? ' · Edited'
+										: entry.action === 'removed'
+											? ' · Removed'
+											: ''}</span
+								>
 							</div>
-							<div class="entry-body">
-								<p class="entry-heading">{entry.title}</p>
-							</div>
-						</Card>
-					{/each}
-				{/if}
-			</section>
-		{:else if activeTab === 'blog'}
-			<section class="entries" aria-label="Blog posts">
-				{#if !data.blogEntries || data.blogEntries.length === 0}
-					<p class="coming-soon">No blog posts yet.</p>
-				{:else}
-					{#each data.blogEntries as entry (entry.id)}
-						<Card
-							as="a"
-							href={entry.href}
-							className="entry entry--link entry--studio"
-							aria-label={`Added • Blog: ${entry.title}`}
-						>
-							<div class="entry-left">
-								<time class="entry-date" datetime={entry.date}>{formatDate(entry.date)}</time>
-								<div class="entry-meta" aria-hidden="true">
-									<span class="entry-category">Blog Post</span>
-									<Pill tone="added" strong>Added</Pill>
-								</div>
-							</div>
-							<div class="entry-body">
-								<p class="entry-heading">{entry.title}</p>
-							</div>
-						</Card>
-					{/each}
-				{/if}
-			</section>
-		{:else if activeTab === 'site'}
-			<section class="entries" aria-label="Site updates">
-				{#if siteSummaries.length === 0}
-					<p class="coming-soon">No site updates yet.</p>
-				{:else}
-					{#each siteSummaries as item (item.id)}
-						<Card as="article" className="entry">
-							<time class="entry-date" datetime={item.dateIso}>{formatDate(item.dateIso)}</time>
-							<div class="entry-text">
-								{#if item.summary}
-									<p class="entry-text-line">{item.summary}</p>
-								{/if}
-								{#if item.items.length > 0}
-									<ul class="entry-bullets">
-										{#each item.items as bullet (bullet)}
-											<li>{@html bullet}</li>
-										{/each}
-									</ul>
-								{/if}
-							</div>
-						</Card>
-					{/each}
-				{/if}
-			</section>
-
-			<div class="site-actions">
-				<button
-					type="button"
-					class="toggle-full"
-					aria-expanded={showFullChangelog}
-					on:click={() => {
-						showFullChangelog = !showFullChangelog;
-						syncUrlParams();
-					}}
-				>
-					{showFullChangelog ? 'Hide full changelog' : 'View full changelog'}
-				</button>
-			</div>
-
-			{#if showFullChangelog}
-				<div class="changelog-content">
-					{@html changelogHtml}
-				</div>
-			{/if}
+							<h2>{entry.title}</h2>
+							{#if entry.href}<LinkArrow
+									size="large"
+									direction={entry.external ? 'external' : 'forward'}
+								/>{/if}
+						</svelte:element>
+					</li>
+				{:else}<li>No updates yet.</li>
+				{/each}
+			</ul>
 		{/if}
 	</div>
-</div>
+</main>
 
 <style>
-	.container {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		background: radial-gradient(
-			1200px 800px at 50% 0%,
-			color-mix(in srgb, var(--color-accent) 10%, var(--color-bg)),
-			var(--color-bg)
-		);
-		padding: var(--space-96) var(--space-20) var(--space-128);
-		min-height: 100lvh;
+	main {
+		--a11y-focus-color: var(--color-text);
+		background: var(--color-reading-bg);
+		min-height: 100vh;
 	}
-
-	h1 {
-		margin-bottom: var(--space-40);
-		color: var(--color-accent);
-		font-weight: 500;
-		font-size: clamp(3rem, 4.4vw, 4.25rem);
-		letter-spacing: -0.02em;
-		text-align: center;
+	header {
+		margin-bottom: calc(-1 * var(--landing-wave-overlap));
+		background: var(--color-bg);
+		overflow: clip;
 	}
-
-	.tabs {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: var(--space-8);
-		margin: 0 auto var(--space-32);
-		width: 100%;
-		max-width: 980px;
+	.column {
+		container-type: inline-size;
+		margin: auto;
+		max-width: calc(var(--content-column) / 0.86);
 	}
-
-	.tab-button {
-		backdrop-filter: blur(8px);
-		transition: all var(--duration-base) var(--ease-standard);
-		cursor: pointer;
-		border: 1px solid color-mix(in srgb, var(--color-border) 65%, transparent);
-		border-radius: var(--radius-pill);
-		background: color-mix(in srgb, var(--color-surface) 92%, var(--color-fixed-white));
-		padding: var(--space-12) var(--space-20);
-		color: var(--color-text-muted);
-		font-weight: 500;
-		font-size: var(--font-size-16);
-		letter-spacing: 0.01em;
-
-		&:hover {
-			transform: translateY(-1px);
-			filter: none;
-			box-shadow: var(--shadow-1);
-		}
+	header a {
+		display: inline-block;
+		margin: var(--space-24) 7%;
+		font: var(--font-weight-light) clamp(var(--font-size-14), 2cqw, var(--font-size-20))
+			var(--font-serif);
+		letter-spacing: 0.23em;
 	}
-
-	.tab-button.active {
-		border-color: var(--color-border);
-		background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface-muted));
-		color: var(--color-text);
-	}
-
-	.tab-button:focus-visible {
-		outline: var(--a11y-focus-width) solid var(--a11y-focus-color);
-		outline-offset: var(--a11y-focus-offset);
-	}
-
-	.panel {
-		margin: 0 auto;
-		width: 100%;
-		max-width: 980px;
-	}
-
-	.subtabs {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: var(--space-8);
-		margin: 0 0 var(--space-24);
-	}
-
-	.subtab-button {
-		transition: all var(--duration-base) var(--ease-standard);
-		cursor: pointer;
-		border: 1px solid color-mix(in srgb, var(--color-border) 65%, transparent);
-		border-radius: var(--radius-pill);
-		background: var(--color-surface-muted);
-		padding: var(--space-8) var(--space-16);
-		color: var(--color-text-muted);
-		font-weight: 450;
-		font-size: var(--font-size-16);
-
-		&:hover {
-			filter: none;
-			background: color-mix(in srgb, var(--color-surface) 92%, var(--color-fixed-white));
-		}
-	}
-
-	.subtab-button.active {
-		border-color: var(--color-border);
-		background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface-muted));
-	}
-
-	.entries {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-12);
-	}
-
-	:where(.entries) > :global(.entry) {
-		display: grid;
-		grid-template-columns: 190px 1fr;
-		gap: var(--space-24);
-		box-shadow: 0 12px 30px -22px color-mix(in srgb, var(--color-fixed-black) 35%, transparent);
-		border-radius: var(--radius-16);
-	}
-
-	:where(.entries) > :global(.entry--studio) {
-		grid-template-columns: 170px 1fr;
-		align-items: start;
-	}
-
-	:where(.entries) > :global(.entry--link) {
-		color: inherit;
-	}
-
-	/* hover affordance without “link styling” */
-	:where(.entries) > :global(.entry--link.entry--studio) {
+	.scene {
 		position: relative;
-		/* leave room for the hover chevron */
-		padding-right: var(--space-40);
+		margin-top: max(var(--space-12), 8cqw - var(--space-64));
 	}
-
-	:where(.entries) > :global(.entry--link.entry--studio)::after {
+	h1 {
 		position: absolute;
-		top: 50%;
-		right: 0.9rem;
-		transform: translateY(-50%) translateX(-4px);
-		opacity: 0;
-		transition:
-			opacity 160ms ease,
-			transform 160ms ease,
-			color 160ms ease;
-		pointer-events: none;
-		content: '→';
-		color: var(--color-text-muted);
-		font-size: var(--font-size-20);
-	}
-
-	:where(.entries) > :global(.entry--link.entry--studio:hover)::after {
-		transform: translateY(-50%) translateX(0);
-		opacity: 1;
-		color: var(--color-text);
-	}
-
-	:where(.entries) > :global(.entry--link:focus-visible) {
-		outline: var(--a11y-focus-width) solid var(--a11y-focus-color);
-		outline-offset: var(--a11y-focus-offset);
-	}
-
-	:where(.entries) > :global(.entry--link.entry--studio:focus-visible)::after {
-		transform: translateY(-50%) translateX(0);
-		opacity: 1;
-		color: var(--color-text);
-	}
-
-	.entry-date {
-		color: var(--color-text-muted);
-		font-size: var(--font-size-16);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.entry-left {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-8);
-	}
-
-	/* Used by the Site tab summary layout */
-	.entry-text {
-		font-size: var(--font-size-16);
-		line-height: 1.65;
-	}
-
-	.entry-body {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-6);
-		min-width: 0;
-	}
-
-	/* Studio cards: center the title vertically against the left meta column */
-	:global(.entry--studio) .entry-body {
-		align-self: center;
-	}
-
-	.entry-meta {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-6);
-	}
-
-	.entry-category {
-		color: var(--color-text-muted);
-		font-weight: 600;
-		font-size: var(--font-size-16);
-		line-height: 1.2;
-		letter-spacing: 0.01em;
-	}
-
-	.entry-heading {
-		margin: 0;
-		color: var(--color-text);
-		font-weight: 500;
-		font-size: clamp(1.45rem, 1.6vw, 1.9rem);
-		line-height: 1.35;
-		font-family: var(--font-serif);
-		word-break: break-word;
-	}
-
-	.entry-text-line {
-		margin: 0;
-	}
-
-	.entry-bullets {
-		margin: var(--space-6) 0 0;
-		padding-left: var(--space-20);
-		list-style-type: disc;
-	}
-
-	.entry-bullets li {
-		margin: var(--space-4) 0;
-		font-size: var(--font-size-16);
-	}
-
-	/* Inline code in the Site tab cards (generated from `parseChangelogSummaries`) */
-	.entry-text :global(code) {
-		border-radius: var(--radius-4);
-		background-color: var(--color-surface-muted);
-		padding: var(--space-4);
-		font-size: 0.95em;
-		font-family: var(--font-mono);
-		word-break: break-word;
-	}
-
-	.coming-soon {
-		margin: var(--space-32) 0;
-		border-radius: var(--radius-12);
-		/* A faint card: 30% white in light mode, a slight lift off the page in dark mode */
-		background: color-mix(in srgb, var(--color-surface) 40%, transparent);
-		padding: var(--space-32);
-		color: var(--color-text-muted);
+		top: 0;
+		left: 6.6%;
 		font-style: italic;
-		font-size: var(--font-size-18);
-		line-height: 1.6;
-		text-align: center;
+		font-size: max(var(--font-size-32), 8.6cqw);
+		line-height: 1.06;
+		letter-spacing: -0.042em;
 	}
-
-	.changelog-content {
-		margin: 0 auto;
+	svg {
 		width: 100%;
-		max-width: 980px;
-		font-size: var(--font-size-16);
-		line-height: 1.7;
+		overflow: visible;
 	}
-
-	.changelog-content :global(h2) {
-		margin-top: var(--space-32);
-		margin-bottom: var(--space-16);
-		color: var(--color-accent);
+	.postmark {
+		opacity: 0.52;
+		fill: none;
+		stroke: var(--color-text-muted);
+		stroke-linecap: round;
+		stroke-width: 1.6;
 	}
-
-	.changelog-content :global(ul) {
-		margin-bottom: var(--space-24);
-		margin-left: var(--space-24);
-		list-style-type: disc;
+	img {
+		position: absolute;
+		top: -3cqw;
+		right: 9%;
+		transform-origin: 50% 65%;
+		width: 39%;
 	}
-
-	.changelog-content :global(li) {
-		margin-bottom: var(--space-8);
+	.feed {
+		container-type: inline-size;
+		margin: auto;
+		padding-bottom: var(--space-96);
+		width: 86%;
+		max-width: var(--content-column);
+		font-weight: var(--font-weight-regular);
+		overflow-wrap: anywhere;
 	}
-
-	.changelog-content :global(p) {
-		margin-bottom: var(--space-16);
+	.filters {
+		display: flex;
+		column-gap: clamp(var(--space-12), 4.65cqw, var(--space-40));
+		flex-wrap: wrap;
+		visibility: hidden;
+		padding-block: var(--space-12) var(--space-16);
 	}
-
-	/* Markdown code styling (CHANGELOG.md renders via `marked` → <code>/<pre>) */
-	.changelog-content :global(code) {
-		border-radius: var(--radius-4);
-		background-color: color-mix(in srgb, var(--color-text) 8%, transparent);
-		padding: var(--space-4) var(--space-6);
-		font-size: 0.95em;
-		font-family: 'Cutive Mono', 'Courier New', Courier, monospace;
-		word-break: break-word;
+	.ready,
+	.secondary {
+		visibility: visible;
 	}
-
-	.changelog-content :global(pre) {
-		margin: var(--space-16) 0 var(--space-24);
-		border-radius: var(--radius-8);
-		background-color: color-mix(in srgb, var(--color-text) 8%, transparent);
-		padding: var(--space-16);
-		overflow-x: auto;
+	.secondary {
+		padding-top: 0;
 	}
-
-	.changelog-content :global(pre code) {
-		border-radius: 0;
-		background: none;
-		padding: 0;
-		font-size: 0.95em;
-		white-space: pre;
-		word-break: normal;
-	}
-
-	.site-actions {
-		margin: var(--space-16) 0 0;
-	}
-
-	.toggle-full {
+	button {
+		position: relative;
 		cursor: pointer;
 		border: none;
-		background: transparent;
-		padding: 0;
-		color: var(--color-accent-strong);
-		font-weight: 500;
-		font-size: var(--font-size-16);
-		text-decoration: underline;
-		text-underline-offset: 3px;
+		background: none;
+		color: var(--color-text-muted);
+		font-size: clamp(var(--font-size-14), 2.25cqw, var(--font-size-20));
 	}
-
-	@media (max-width: 640px) {
-		:where(.entries) > :global(.entry) {
-			grid-template-columns: 1fr;
-			gap: var(--space-4);
+	.secondary button,
+	.toggle {
+		font-size: clamp(var(--font-size-14), 2cqw, var(--font-size-18));
+	}
+	.toggle {
+		margin-bottom: var(--space-20);
+	}
+	button[aria-pressed='true'],
+	button:hover {
+		color: var(--color-text);
+	}
+	ul {
+		min-height: 100vh;
+		overflow-anchor: none;
+		list-style: none;
+	}
+	li {
+		border-top: var(--ui-control-border-width) solid var(--color-border);
+	}
+	.entry,
+	.update {
+		display: grid;
+		grid-template-columns: max(19cqw, var(--space-128)) minmax(0, 1fr) auto;
+		align-items: center;
+		gap: var(--space-6) clamp(var(--space-12), 3.5cqw, var(--space-32));
+		padding-block: clamp(var(--space-20), 3cqw, var(--space-32));
+	}
+	.entry:hover {
+		color: inherit;
+		text-decoration: none;
+	}
+	.meta,
+	time {
+		color: var(--color-text-muted);
+		font-size: clamp(var(--font-size-14), 2cqw, var(--font-size-18));
+		line-height: 1.4;
+	}
+	span {
+		display: block;
+		margin-top: 0.2em;
+		font-size: 0.9em;
+	}
+	.studio {
+		color: var(--color-news-studio);
+	}
+	.career {
+		color: var(--color-news-career);
+	}
+	.blog {
+		color: var(--color-news-blog);
+	}
+	h2 {
+		font-size: clamp(var(--font-size-24), 3.65cqw, var(--font-size-36));
+		line-height: 1.15;
+		letter-spacing: -0.028em;
+		text-wrap: pretty;
+	}
+	.update {
+		grid-template-columns: max(19cqw, var(--space-128)) 1fr;
+		align-items: start;
+	}
+	.update p + p {
+		margin-top: var(--space-12);
+	}
+	@container (max-width:540px) {
+		h1 {
+			font-size: min(var(--landing-title-size), var(--font-size-48));
 		}
-
-		:where(.entries) > :global(.entry--studio) {
-			gap: var(--space-8);
+		.scene {
+			margin-top: var(--space-24);
+		}
+		img {
+			top: -5.5cqw;
+			right: 3%;
+			width: 46%;
+		}
+		.postmark {
+			transform: translate(9%, 0);
+			stroke-width: 2.5;
+		}
+		.filters {
+			column-gap: var(--space-8);
+			justify-content: space-between;
+		}
+		.secondary {
+			column-gap: var(--space-16);
+			justify-content: flex-start;
+		}
+		.entry {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+		.update {
+			grid-template-columns: 1fr;
+		}
+		.meta {
+			display: flex;
+			column-gap: var(--space-12);
+			grid-column: 1/-1;
+			flex-wrap: wrap;
+			align-items: baseline;
+		}
+		span {
+			margin: 0;
+			font-size: inherit;
+		}
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		img {
+			animation: deliver 1.8s var(--spring);
+		}
+		.postmark {
+			animation: stamp var(--duration-slower) var(--ease-standard);
+		}
+	}
+	@keyframes deliver {
+		from {
+			transform: translate(5%, -4%) rotate(6deg) scale(0.92);
+			opacity: 0;
+		}
+	}
+	@keyframes stamp {
+		from {
+			clip-path: inset(0 0 0 100%);
+		}
+		to {
+			clip-path: inset(0);
 		}
 	}
 </style>
