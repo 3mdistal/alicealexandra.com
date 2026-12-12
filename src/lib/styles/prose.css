@@ -19,13 +19,13 @@
 }
 
 /* Drop caps */
-[data-prose] > p:first-child:not(.dropcap-opt-out),
+[data-prose]:not(.dropcap-opt-out) > p:first-child:not(.dropcap-opt-out),
 [data-prose] > h2 + p:not(.dropcap-opt-out),
 [data-prose] > hr + p:not(.dropcap-opt-out) {
 	overflow: hidden;
 }
 
-[data-prose] > p:first-child:not(.dropcap-opt-out)::first-letter,
+[data-prose]:not(.dropcap-opt-out) > p:first-child:not(.dropcap-opt-out)::first-letter,
 [data-prose] > h2 + p:not(.dropcap-opt-out)::first-letter,
 [data-prose] > hr + p:not(.dropcap-opt-out)::first-letter {
 	margin-right: var(--space-8);
@@ -50,6 +50,7 @@
 }
 
 [data-prose] a:hover {
+	color: var(--color-content-link-hover);
 	text-decoration: underline;
 }
 

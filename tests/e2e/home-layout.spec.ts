@@ -138,7 +138,6 @@ test('resizing and enlarged text keep every section reachable on a short screen'
 	await settledHomepage(page, 1280, 720);
 	await page.setViewportSize({ width: 320, height: 280 });
 	await page.addStyleTag({ content: 'html { font-size: 200% }' });
-	// Reduced motion still transitions lengths for 1ms. Tab after the new layout settles.
 	await expect(page.locator('.homepage-section-link.about')).toHaveCSS('font-size', '36px');
 	await page.evaluate(async () => {
 		await Promise.all(document.getAnimations().map((animation) => animation.finished));

@@ -36,6 +36,8 @@ new RuleTester({ languageOptions: { parser: svelteParser } }).run('scoped-styles
 		invalid('@media (width > 600px) { :global(.image)::after { opacity: 1 } }'),
 		invalid(':global { .entry { display: grid } }'),
 		invalid(':where(.local, :global(.outside)) { margin: 0 }'),
+		invalid('html:root { margin: 0 }'),
+		invalid(':global .entry { display: grid }'),
 		invalid(':root { --color: inherit }'),
 		{ ...component('@import "./career.css";'), errors: [{ messageId: 'import' }] }
 	]

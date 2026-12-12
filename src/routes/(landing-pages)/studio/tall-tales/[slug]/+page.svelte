@@ -387,7 +387,7 @@
 											--font-family: {section.theme.fontFamily ?? 'var(--font-sans)'};
 										"
 									>
-										<div class="section-content" data-prose>
+										<div class="section-content">
 											{#if index === 0}
 												<header class="tale-hero">
 													<h2 class="tale-title">{displayedTale.title}</h2>
@@ -396,7 +396,9 @@
 													{/if}
 												</header>
 											{/if}
-											{@html section.htmlContent}
+											<div data-prose class:dropcap-opt-out={index === 0}>
+												{@html section.htmlContent}
+											</div>
 										</div>
 									</section>
 								{/each}
@@ -423,7 +425,7 @@
 						--font-family: {section.theme.fontFamily ?? 'var(--font-sans)'};
 					"
 				>
-					<div class="section-content" data-prose>
+					<div class="section-content">
 						{#if index === 0}
 							<header class="tale-hero">
 								<nav class="tale-breadcrumb">
@@ -445,7 +447,7 @@
 								{/if}
 							</header>
 						{/if}
-						{@html section.htmlContent}
+						<div data-prose class:dropcap-opt-out={index === 0}>{@html section.htmlContent}</div>
 					</div>
 				</section>
 			{/each}
@@ -531,6 +533,7 @@
 	.section-content {
 		position: relative;
 		z-index: 2;
+		margin: 0 auto;
 		width: 100%;
 		max-width: 770px;
 		color: var(--text-color);
@@ -564,7 +567,7 @@
 		color: var(--text-color) !important;
 	}
 
-	.section-content :global(p) {
+	.section-content [data-prose] :global(p) {
 		margin-bottom: var(--space-24);
 	}
 
@@ -636,7 +639,7 @@
 
 	.tale-description {
 		opacity: 0.85;
-		margin: 0 0 var(--content-space-lg) 0;
+		margin: 0 0 var(--space-24);
 		max-width: var(--content-measure-subtitle);
 		color: var(--text-color);
 		font-style: italic;

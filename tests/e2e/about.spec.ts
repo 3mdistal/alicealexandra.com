@@ -109,7 +109,10 @@ test('reading a blog post leaves About typography and background unchanged', asy
 	await expect(page.locator('[data-prose]')).toBeVisible();
 	await page.goBack();
 	await expect(page).toHaveURL(/\/blog$/);
+	await expect(page.locator('.app')).toHaveAttribute('data-surface', 'default');
+	await expect(page.locator('html')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 	await page.goBack();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'about');
-	await expect.poll(appearance).toEqual(initial);
+	await expect(paragraph).toHaveCSS('transition-duration', '0s');
+	expect(await appearance()).toEqual(initial);
 });

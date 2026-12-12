@@ -9,12 +9,17 @@ type Selector = ReturnType<Services['getStyleSelectorAST']>['nodes'][number];
 // A component can style rendered HTML or respond to a global ancestor. Either way,
 // each selector needs a local element that Svelte can mark with the component hash.
 function hasLocalElement(selector: Selector): boolean {
-	return selector.nodes.some((node) => {
+	// Svelte leaves the entire :root compound and everything following bare :global
+	// unscoped. A tag or class there is not a local anchor.
+	if (selector.nodes.some((node) => node.type === 'pseudo' && node.value === ':root')) return false;
+	for (const node of selector.nodes) {
+		if (node.type === 'pseudo' && node.value === ':global' && !node.nodes.length) return false;
 		if (node.type === 'pseudo' && (node.value === ':is' || node.value === ':where')) {
-			return node.nodes.every(hasLocalElement);
+			if (node.nodes.every(hasLocalElement)) return true;
 		}
-		return ['class', 'tag', 'id', 'attribute', 'universal'].includes(node.type);
-	});
+		if (['class', 'tag', 'id', 'attribute', 'universal'].includes(node.type)) return true;
+	}
+	return false;
 }
 
 const rule: Rule.RuleModule = {

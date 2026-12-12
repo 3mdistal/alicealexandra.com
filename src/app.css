@@ -35,9 +35,8 @@ body {
 	font-family: var(--font-sans);
 }
 
-/* Match the overscroll area to the active article, including after client navigation. */
-html[data-surface='article'],
-html[data-surface='article'] body {
+/* The app carries the active surface in the server-rendered HTML, before hydration. */
+:is(html, body):has(.app[data-surface='article']) {
 	background-color: var(--color-content-bg);
 }
 
