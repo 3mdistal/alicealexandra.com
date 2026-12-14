@@ -30,7 +30,6 @@
 				</nav>
 			</div>
 			<div class="scene" class:compact={!home}>
-				<FallingCards compact={!home} />
 				{#if home}
 					<h1>down the<br />rabbit hole.</h1>
 					<p>Things I’ve built and written about.</p>
@@ -68,6 +67,7 @@
 						fill="var(--color-reading-bg)"
 					/>
 				</svg>
+				<FallingCards compact={!home} />
 			</div>
 		</div>
 	</header>

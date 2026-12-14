@@ -49,31 +49,29 @@
 	// card flies highest, so the shorter header on nested pages drops it to keep the links clear.
 	const wide: Card[] = [
 		{ x: 424, y: -2, size: 1.45, turn: -4, tilt: 0.94, face: { suit: 'club', rank: 5 } },
-		{ x: 622, y: 304, size: 0.56, turn: -62, tilt: 0.5, face: 'back' },
-		{ x: 556, y: 244, size: 0.84, turn: -34, tilt: 0.7, face: { suit: 'diamond', rank: 3 } },
+		{ x: 568, y: 211, size: 0.84, turn: -34, tilt: 0.7, face: { suit: 'diamond', rank: 3 } },
 		{ x: 490, y: 138, size: 1.16, turn: -17, tilt: 0.88, face: { suit: 'spade', rank: 'A' } },
-		{ x: 976, y: 286, size: 0.72, turn: 46, tilt: 0.6, face: 'back' },
 		{ x: 1034, y: 184, size: 1.12, turn: 16, tilt: 0.88, face: { suit: 'heart', rank: 7 } },
-		{ x: 1138, y: 226, size: 1.42, turn: 30, tilt: 0.84, face: 'rabbit' },
-		{ x: 1262, y: 260, size: 1.62, turn: 8, tilt: 0.94, face: { suit: 'diamond', rank: 'A' } },
+		{ x: 1138, y: 207, size: 1.42, turn: 30, tilt: 0.84, face: 'rabbit' },
+		{ x: 1262, y: 216, size: 1.62, turn: 8, tilt: 0.94, face: { suit: 'diamond', rank: 'A' } },
 		{ x: 1392, y: 178, size: 1.8, turn: 24, tilt: 0.9, face: 'back' }
 	];
 	const narrow: Card[] = [
 		{ x: 560, y: 214, size: 0.86, turn: -40, tilt: 0.6, face: 'back' },
-		{ x: 540, y: -4, size: 1.36, turn: -18, tilt: 0.84, face: { suit: 'diamond', rank: 3 } },
+		{ x: 567, y: -34, size: 1.36, turn: -18, tilt: 0.84, face: { suit: 'diamond', rank: 3 } },
 		{ x: 716, y: -104, size: 1.7, turn: 8, tilt: 0.92, face: { suit: 'spade', rank: 'A' } },
 		{ x: 926, y: -38, size: 1.95, turn: 22, tilt: 0.86, face: 'rabbit' }
 	];
 </script>
 
-<!-- Place first in the header scene. The box hangs from the wave, like the hat. -->
+<!-- The cards hang from the bottom of the scene, behind both the hat and the wave. -->
 <svg class:compact viewBox="0 0 1000 400" aria-hidden="true">
 	<defs>
 		<pattern id="card-lattice" width="8" height="8" patternUnits="userSpaceOnUse">
 			<path d="M0 4L4 0L8 4L4 8Z" />
 		</pattern>
 	</defs>
-	{#each [{ name: 'wide', cards: compact ? wide.slice(1) : wide }, { name: 'narrow', cards: narrow }] as { name, cards }}
+	{#each [{ name: 'wide', cards: compact ? wide.slice(1) : wide }, { name: 'narrow', cards: compact ? narrow.slice(1) : narrow }] as { name, cards }}
 		<g class={name}>
 			{#each cards as { x, y, size, turn, tilt, face }}
 				<g
@@ -124,7 +122,7 @@
 		bottom: 0;
 		left: 0;
 		opacity: 0.26;
-		z-index: -1;
+		z-index: -2;
 		fill: none;
 		stroke: var(--color-accent-strong);
 		stroke-linejoin: round;
@@ -147,7 +145,11 @@
 	.narrow {
 		display: none;
 	}
-	.compact g:is(.wide, .narrow) {
+	.compact .wide {
+		transform: translate(258px, 78px) scale(0.67);
+	}
+	.compact .narrow {
+		/* Leave room for the section links above short headers. */
 		transform: translate(258px, 128px) scale(0.67);
 	}
 	@container (max-width: 700px) {

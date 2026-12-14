@@ -9,7 +9,7 @@
 		/* Small screens have room for one stem, between the title and the menu. */
 		top: -40%;
 		left: 64%;
-		opacity: 0.38;
+		opacity: 0.45;
 		z-index: -1;
 		mask: url('/images/about/crocus-sprig.webp') center / 100% 100% no-repeat;
 		background: var(--color-accent);
@@ -17,7 +17,7 @@
 		height: 52%;
 		pointer-events: none;
 	}
-	@media (min-width: 620px) {
+	@container (min-width: 620px) and (min-width: 28rem) {
 		div {
 			top: -24%;
 			left: -40%;

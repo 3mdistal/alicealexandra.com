@@ -62,12 +62,6 @@
 			<path d="M0-30V{hour % 3 ? -27 : -23}" transform="rotate({hour * 30})" />
 		{/each}
 		<circle r="1.4" />
-		{#each range(5) as bar}
-			<path
-				transform="translate(60 {bar * 13 - 26})"
-				d="M0 0c16-9 30-9 46 0s30 9 46 0 30-9 46 0 30 9 46 0 30-9 46 0"
-			/>
-		{/each}
 	</g>
 </g>
 
