@@ -23,6 +23,58 @@ test('mobile About keeps paragraphs separate and restores illustrated links and 
 		await expect(drawing).toHaveAttribute('alt', /illustrat|painted/i);
 });
 
+for (const width of [320, 390, 620, 820, 1440, 1920]) {
+	test(`the About opening lines up with News at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		const masthead = async (path: string) => {
+			await page.goto(path);
+			return page.evaluate(() => {
+				const wordmark = document.querySelector('main a[href="/"]')!;
+				const { x, y, width } = wordmark.getBoundingClientRect();
+				const heading = document.querySelector('h1')!;
+				const { fontSize, fontStyle } = getComputedStyle(heading);
+				return { x, y, width, left: heading.getBoundingClientRect().x, fontSize, fontStyle };
+			});
+		};
+		const news = await masthead('/news');
+		const about = await masthead('/about');
+		for (const key of ['x', 'y', 'width', 'left'] as const)
+			expect(Math.abs(about[key] - news[key]), key).toBeLessThan(1);
+		expect(about.fontStyle).toBe(news.fontStyle);
+		expect(parseFloat(about.fontSize)).toBeCloseTo(parseFloat(news.fontSize), 1);
+
+		const layout = await page.evaluate(() => {
+			const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+			const text = document.createRange();
+			text.selectNodeContents(document.querySelector('h1')!);
+			const hand = box('.hand');
+			return {
+				clear: text.getBoundingClientRect().right <= hand.left || box('h1').bottom <= hand.top,
+				handToEdge: document.documentElement.clientWidth - hand.right,
+				essayFollowsOpening: box('article h2').top - box('.opening').bottom,
+				overflow: document.documentElement.scrollWidth - innerWidth
+			};
+		});
+		expect(layout.clear, 'the heading clears the hand').toBe(true);
+		expect(Math.abs(layout.handToEdge), 'the arm reaches the page edge').toBeLessThan(1);
+		expect(layout.essayFollowsOpening).toBeGreaterThan(0);
+		expect(layout.overflow).toBeLessThanOrEqual(0);
+	});
+}
+
+test('the hand rises and the wave gathers only when motion is welcome', async ({ page }) => {
+	const animations = () =>
+		page
+			.locator('.hand, .veins')
+			.evaluateAll((items) => items.map((item) => getComputedStyle(item).animationName));
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.goto('/about');
+	for (const name of await animations()) expect(name).not.toBe('none');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	expect(await animations()).toEqual(['none', 'none']);
+});
+
 test('paintings animate as they enter while prose stays visible', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
 	await page.goto('/about');

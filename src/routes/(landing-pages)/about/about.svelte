@@ -3,6 +3,7 @@
 	import AboutSection1 from '#lib/content-components/about/section-1.svelte';
 	import AboutSection2 from '#lib/content-components/about/section-2.svelte';
 	import AboutSection3 from '#lib/content-components/about/section-3.svelte';
+	import { spring } from '#lib/styles/spring.ts';
 	import { IMAGE_DOMAIN } from '#lib/utils/images.ts';
 	const AuthorPhoto = `https://${IMAGE_DOMAIN}/site/images/author-photo.webp`;
 	const Mirror = `https://${IMAGE_DOMAIN}/site/images/mirror.webp`;
@@ -24,7 +25,7 @@
 	}
 </script>
 
-<main>
+<main style:--spring={spring}>
 	<div class="opening">
 		<a class="wordmark" href="/">tempo immaterial</a>
 		<section>
@@ -34,16 +35,32 @@
 					src={hand}
 					alt="A painted hand holding out flowers."
 					loading="eager"
-					sizes="(min-width: 1760px) 880px, (min-width: 620px) 50vw, 82vw"
+					fetchpriority="high"
+					sizes="(min-width: 1783px) 820px, (min-width: 620px) 46vw, 82vw"
 					width="1200"
 					height="1200"
 				/>
 			</div>
-			<div class="tide" aria-hidden="true">
-				<svg viewBox="0 0 400 65" preserveAspectRatio="none"
-					><path d="M0 5C130 106 241 -22 400 24V65H0Z" /></svg
-				>
-			</div>
+			<!-- The wave gathers toward the hand. Its veins echo the painted petals. Every layer
+			     starts as one line at the left, and the last path runs down behind the welcome. -->
+			<svg class="tide" viewBox="0 0 1000 130" preserveAspectRatio="none" aria-hidden="true">
+				<linearGradient id="vein" gradientUnits="userSpaceOnUse" x1="160" x2="560">
+					<stop stop-color="currentColor" stop-opacity="0" />
+					<stop offset="1" stop-color="currentColor" />
+				</linearGradient>
+				<path
+					class="crest"
+					d="M-5000 -22H-290Q-130 -22 0 20C235 96 390 88 640 -28S1010 -96 1330 -40S1900 16 2100 16H6000V3000H-5000Z"
+				/>
+				<path
+					class="paper"
+					d="M-5000 -22H-290Q-130 -22 0 20C235 96 410 106 640 48S1010 -12 1330 40S1900 92 2100 92H6000V3000H-5000Z"
+				/>
+				<path
+					class="veins"
+					d="M0 20C235 96 395 92 640 -9S1010 -75 1330 -20S1900 35 2100 35M0 20C235 96 400 97 640 10S1010 -54 1330 0S1900 54 2100 54M0 20C235 96 405 102 640 29S1010 -33 1330 20S1900 73 2100 73"
+				/>
+			</svg>
 			<p>
 				Welcome to Tempo Immaterial, a place that both showcases my own work and acts as the
 				starting point for yours. I’m proud to be a queer, multi-disciplinary creative who works
@@ -94,76 +111,94 @@
 
 <style>
 	main {
-		--edge: max(7vw, (100% - 1420px)/2);
+		--a11y-focus-color: var(--color-text);
+		/* The left edge of the Blog and News columns. The essay keeps its wider right edge. */
+		--spine: max(7%, 50% - var(--content-column) / 2);
+		--edge: max(7%, 50% - 710px);
 		--gutter: clamp(var(--space-24), 8vw, var(--space-48));
-		--half-gutter: calc(var(--gutter) / 2);
-		--intro-width: min(39vw, 580px);
-		margin: auto;
 		background: var(--color-reading-bg);
-		max-width: 1920px;
 		font-size: clamp(var(--font-size-18), 1.45vw, var(--font-size-24));
 		line-height: 1.65;
 	}
 	.opening {
+		container-type: inline-size;
 		background: var(--color-bg);
 		overflow: clip;
 	}
 	.wordmark {
 		display: inline-block;
-		margin: var(--space-24) var(--edge);
+		margin: var(--space-24) var(--spine);
 		color: var(--color-accent);
-		font: 300 clamp(var(--font-size-14), 3.5vw, var(--font-size-18)) var(--font-serif);
-		letter-spacing: 0.25em;
+		font: var(--font-weight-light) clamp(var(--font-size-14), 2cqw, var(--font-size-20))
+			var(--font-serif);
+		letter-spacing: 0.23em;
 	}
 	section {
+		/* How far the fingers reach into the wave on a phone. */
+		--dip: 15cqw;
 		position: relative;
+		margin-top: clamp(var(--space-24), 10cqw - var(--space-48), var(--space-48));
 		isolation: isolate;
 	}
 	h1,
 	h2 {
 		color: var(--color-accent);
 		font-weight: var(--font-weight-light);
-		line-height: 1.04;
-		letter-spacing: -0.035em;
 	}
 	h1 {
-		margin: var(--landing-hero-gap) var(--edge) 0;
-		font-size: var(--landing-title-size);
+		margin-left: calc(var(--spine) - 0.045em);
+		font-style: italic;
+		font-size: min(var(--landing-title-size), var(--font-size-48));
+		line-height: 1.06;
+		letter-spacing: -0.042em;
 	}
 	.hand {
 		position: relative;
-		z-index: 2;
-		margin: calc(-1 * var(--half-gutter)) 0 0 auto;
+		margin-left: auto;
 		width: 82%;
 	}
 	.tide {
 		position: relative;
 		z-index: -1;
-		margin-top: calc(-1 * var(--gutter));
-		background: var(--color-reading-bg);
-		height: var(--gutter);
-	}
-	.tide svg {
-		position: absolute;
-		bottom: calc(100% - var(--landing-wave-overlap));
-		fill: var(--color-reading-bg);
+		margin: calc(-1 * var(--dip)) auto 0;
 		width: 100%;
-		height: var(--landing-wave-height);
+		max-width: calc(var(--content-column) / 0.86);
+		height: 26cqw;
+		overflow: visible;
+		color: var(--color-accent);
+	}
+	.crest {
+		fill: color-mix(in oklch, var(--color-accent) 18%, var(--color-bg));
+	}
+	.paper {
+		fill: var(--color-reading-bg);
+	}
+	.veins {
+		vector-effect: non-scaling-stroke;
+		opacity: 0.4;
+		fill: none;
+		stroke: url('#vein');
 	}
 	section p {
-		background: var(--color-reading-bg);
-		padding: var(--half-gutter) var(--gutter) var(--gutter);
-		font-size: clamp(var(--font-size-18), 4.9vw, var(--font-size-24));
+		margin-inline: var(--spine);
+		padding-bottom: var(--gutter);
+		font-size: clamp(var(--font-size-18), 4.9cqw, var(--font-size-24));
 		line-height: 1.55;
+		text-wrap: pretty;
 	}
 	article {
-		margin: 0 var(--gutter);
+		margin: 0 var(--edge) 0 var(--spine);
 		border-top: 1px solid var(--color-border);
 		padding: var(--gutter) 0 calc(1.75 * var(--gutter));
+	}
+	/* The wave already parts the opening from the essay. */
+	.opening + article {
+		border-top: 0;
 	}
 	h2 {
 		font-size: clamp(var(--font-size-24), 7vw, var(--font-size-48));
 		line-height: 1.14;
+		letter-spacing: -0.035em;
 		text-wrap: balance;
 	}
 	em {
@@ -191,7 +226,8 @@
 	}
 	footer {
 		background: var(--color-bg);
-		padding: clamp(var(--space-48), 7vw, var(--space-96)) var(--gutter);
+		padding: clamp(var(--space-48), 7vw, var(--space-96)) var(--edge)
+			clamp(var(--space-48), 7vw, var(--space-96)) var(--spine);
 	}
 	footer p {
 		margin: 1.4em 0;
@@ -201,19 +237,47 @@
 		:global(.from-home) h1 {
 			animation: arrive var(--duration-slower) var(--ease-standard) var(--duration-fast) backwards;
 		}
-		:global(.from-home) .tide,
-		:global(.from-home) section p {
-			animation: reveal-paper var(--duration-slow) var(--ease-standard) var(--duration-base)
-				backwards;
+		/* The homepage wave leaves the screen purple, then the paper rises out of the essay below. */
+		:global(.from-home) .tide {
+			animation: rise var(--duration-slower) var(--ease-standard) var(--duration-fast) backwards;
 		}
-		.hand :global(img),
+		:global(.from-home) section p {
+			animation: reveal var(--duration-slow) var(--ease-standard) var(--duration-slow) backwards;
+		}
+		.hand {
+			transform-origin: 100% 40%;
+			animation: offer 1.8s var(--spring);
+		}
+		.veins {
+			animation: gather var(--duration-slower) var(--ease-standard);
+		}
 		figure:global(.entered) :global(img) {
 			animation: arrive var(--duration-slower) var(--ease-standard);
 		}
 	}
-	@keyframes reveal-paper {
+	@keyframes rise {
+		from {
+			transform: translateY(36cqw);
+		}
+	}
+	@keyframes reveal {
 		from {
 			opacity: 0;
+		}
+	}
+	/* Growing from the wrist keeps the arm against the edge of the page as it springs. */
+	@keyframes offer {
+		from {
+			transform: translateY(6%) scale(0.92);
+			opacity: 0;
+		}
+	}
+	@keyframes gather {
+		from {
+			clip-path: inset(-100% 0 -100% 100%);
+		}
+		to {
+			clip-path: inset(-100% 0);
 		}
 	}
 	@keyframes arrive {
@@ -223,17 +287,13 @@
 		}
 	}
 	@media (min-width: 620px) {
-		.wordmark {
-			margin: clamp(var(--space-32), 3vw, var(--space-48)) var(--edge);
-		}
 		section {
-			--art: min(50vw, 880px);
-			display: grid;
-			grid-template-rows: auto auto 1fr;
-			grid-template-columns: minmax(0, 1fr);
-
-			padding-top: calc(var(--landing-hero-gap) / 2);
-			min-height: calc(var(--art) + var(--landing-hero-gap) / 2);
+			--art: min(46cqw, 820px);
+			min-height: var(--art);
+		}
+		h1 {
+			/* 8.6% of the Blog and News column, which stops growing at 90px. */
+			font-size: max(var(--font-size-40), min(8.6cqw, 0.1 * var(--content-column)));
 		}
 		.hand {
 			position: absolute;
@@ -242,21 +302,19 @@
 			margin: 0;
 			width: var(--art);
 		}
-		h1 {
-			margin: 0 0 0 var(--edge);
-			padding: var(--landing-hero-gap) 0;
-		}
 		.tide {
-			margin: 0;
-			height: 0;
+			margin-top: 0;
+			/* 13% of the column. The swell deepens beside the larger hand on wide screens. */
+			height: clamp(min(13cqw, 136px), 9cqw, 240px);
 		}
 		section p {
-			padding: calc(var(--landing-hero-gap) / 4) calc(100% - var(--edge) - var(--intro-width))
-				var(--landing-hero-gap) var(--edge);
-			font-size: clamp(var(--font-size-18), 1.65vw, var(--font-size-24));
+			margin-right: 0;
+			padding-bottom: 0;
+			width: 45cqw;
+			max-width: calc(0.5 * var(--content-column));
+			font-size: clamp(var(--font-size-18), 2.15cqw, 0.025 * var(--content-column));
 		}
 		article {
-			margin: 0 var(--edge);
 			padding: clamp(var(--space-40), 5vw, var(--space-80)) 0
 				clamp(var(--space-64), 8vw, var(--space-128));
 		}
@@ -290,24 +348,12 @@
 			width: 100%;
 		}
 		figure :global(img) {
+			margin-inline: 0;
 			max-height: 82svh;
 		}
 		.portrait figure {
 			grid-row: 2;
 			grid-column: 2;
-		}
-		footer {
-			padding-inline: var(--edge);
-		}
-	}
-	@media (min-width: 1920px) {
-		main {
-			--edge: 250px;
-			box-shadow: 0 0 90px var(--color-border);
-		}
-
-		section {
-			padding-top: var(--space-48);
 		}
 	}
 </style>
