@@ -49,8 +49,13 @@ const HOME_PAIRS: Pair[] = ['about', 'studio', 'career', 'blog', 'news'].map((se
 	[`--home-${section}-bg`]
 ]);
 
-// The changelog's "Removed" pills.
-const NEWS_PAIRS: Pair[] = [['--color-danger-text', ['--color-surface', '--color-bg']]];
+const NEWS_PAIRS: Pair[] = [
+	'--color-text',
+	'--color-text-muted',
+	'--color-news-career',
+	'--color-news-studio',
+	'--color-news-blog'
+].map((text): Pair => [text, ['--color-reading-bg']]);
 
 const THEME_PAIRS: Partial<Record<SiteTheme, Pair[]>> = {
 	home: HOME_PAIRS,

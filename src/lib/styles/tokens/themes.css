@@ -154,6 +154,11 @@
 }
 
 [data-theme='news'] {
+	--color-reading-bg: color-mix(in srgb, var(--color-warm-40) 30%, var(--color-neutral-0));
+	--color-reading-wave: var(--color-olive-300);
+	--color-news-studio: var(--color-indigo-800);
+	--color-news-blog: var(--color-steel-650);
+	--color-news-career: var(--color-clay-600);
 	--color-bg: var(--color-gray-150);
 	--color-surface: color-mix(in srgb, var(--color-neutral-0) 75%, transparent);
 	--color-surface-muted: color-mix(in srgb, var(--color-neutral-0) 55%, transparent);
@@ -319,6 +324,11 @@
 	}
 
 	[data-theme='news'] {
+		--color-reading-bg: color-mix(in srgb, var(--color-bg) 60%, var(--color-olive-950));
+		--color-reading-wave: color-mix(in srgb, var(--color-bg) 55%, var(--color-reading-bg));
+		--color-news-studio: var(--color-indigo-350);
+		--color-news-blog: var(--color-slate-300);
+		--color-news-career: var(--color-warm-125);
 		--color-bg: var(--color-olive-910);
 		--color-surface: color-mix(in srgb, var(--color-bg) 92%, var(--color-neutral-0));
 		--color-surface-muted: color-mix(in srgb, var(--color-bg) 86%, var(--color-neutral-0));
