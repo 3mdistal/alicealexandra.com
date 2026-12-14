@@ -150,7 +150,7 @@
 	}
 	.compact .narrow {
 		/* Leave room for the section links above short headers. */
-		transform: translate(258px, 128px) scale(0.67);
+		transform: translate(300px, 210px) scale(0.6);
 	}
 	@container (max-width: 700px) {
 		.wide {
