@@ -3,6 +3,7 @@
 	import AboutSection1 from '#lib/content-components/about/section-1.svelte';
 	import AboutSection2 from '#lib/content-components/about/section-2.svelte';
 	import AboutSection3 from '#lib/content-components/about/section-3.svelte';
+	import Crocuses from './crocuses.svelte';
 	import { IMAGE_DOMAIN } from '#lib/utils/images.ts';
 	const AuthorPhoto = `https://${IMAGE_DOMAIN}/site/images/author-photo.webp`;
 	const Mirror = `https://${IMAGE_DOMAIN}/site/images/mirror.webp`;
@@ -30,6 +31,7 @@
 		<section>
 			<h1>i’m alice, a<br />digital creator.</h1>
 			<div class="hand">
+				<Crocuses />
 				<OptimizedImage
 					src={hand}
 					alt="A painted hand holding out flowers."

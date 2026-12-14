@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { spring } from '#lib/styles/spring.ts';
 	import { IMAGE_DOMAIN } from '#lib/utils/images.ts';
+	import FallingCards from './falling-cards.svelte';
 	import type { Snippet } from 'svelte';
 	let { children }: { children: Snippet } = $props();
 	const home = $derived(page.url.pathname === '/career');
@@ -29,6 +30,7 @@
 				</nav>
 			</div>
 			<div class="scene" class:compact={!home}>
+				<FallingCards compact={!home} />
 				{#if home}
 					<h1>down the<br />rabbit hole.</h1>
 					<p>Things I’ve built and written about.</p>
