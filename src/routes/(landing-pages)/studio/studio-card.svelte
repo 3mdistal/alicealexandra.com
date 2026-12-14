@@ -1,355 +1,273 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import gsap from 'gsap';
-	import Button from '#lib/components/ui/button.svelte';
-	import LinkButton from '#lib/components/ui/link-button.svelte';
-	import { prefersReducedMotion } from '#lib/accessibility/prefers-reduced-motion.ts';
-	import type { StudioCard } from '#lib/content/studio.ts';
+	import LinkArrow from '#lib/components/ui/link-arrow.svelte';
 	import OptimizedImage from '#lib/components/ui/optimized-image.svelte';
+	import type { StudioCard } from '#lib/content/studio.ts';
+	import { tick } from 'svelte';
 
-	// Card Data
-	export let card: StudioCard;
+	let { card }: { card: StudioCard } = $props();
+	const external = $derived(/^https?:\/\//.test(card.destinationUrl));
 
-	// Extract fields from local content type
-	const title = card.title;
-	const subtitle = card.subtitle;
-	const logo = card.logoText;
-	const src = card.imageUrl;
-	const alt = card.imageAlt;
-	const description = card.description;
-	const buttonText = card.buttonText;
-	const url = card.destinationUrl;
-
-	// UI Elements
-	let front: HTMLDivElement;
-	let back: HTMLDivElement;
-	let backText: HTMLParagraphElement;
-	let spinPoles: HTMLDivElement;
-
-	// State Variables
-	let loading = false;
-	let frontOrBack = 'front';
-
-	// Animation Timelines
-	function seeBackTimeline() {
-		// Animation sequence for showing the back of the card
-		const tl = gsap.timeline();
-		tl.to(back, { scale: 1, duration: 0.01 })
-			.to(front, { scale: 0.96, duration: 0.1, ease: 'power4.easeIn' }, '<')
-			.to(back, { scale: 0.96, duration: 0.1, ease: 'power4.easeIn' }, '<')
-			.to(front, { rotateY: '180deg', ease: 'power4.easeOut' }, '<')
-			.to(front, { opacity: 0, duration: 0.2, ease: 'power4.easeIn' }, '<')
-			.to(back, { rotateY: '0deg', ease: 'power4.easeIn' }, '<')
-			.to(back, { opacity: 1, duration: 0.2, ease: 'power4.easeOut' }, '<')
-			.to(back, { scale: 1, duration: 0.3, ease: 'power3.easeOut' }, '< .15')
-			.to(front, { scale: 1, duration: 0.3, ease: 'power3.easeOut' }, '<')
-			.to(backText, { opacity: 1 }, '<');
-
-		return tl.paused(true);
+	// A fast sweep can leave the card before the browser fires transitionrun. Hold the turn
+	// from entry until the outward rotation finishes, even if hover lasts less than a frame.
+	let turning = $state(false);
+	let panel: HTMLDivElement;
+	async function turn() {
+		if (turning) return;
+		turning = true;
+		await tick();
+		const rotation = panel
+			?.getAnimations()
+			.find(
+				(animation) =>
+					animation instanceof CSSTransition && animation.transitionProperty === '--card-turn'
+			);
+		// Touch and reduced motion have no transition. A change in preference can cancel one.
+		if (rotation) await rotation.finished.catch(() => {});
+		turning = false;
 	}
-
-	function seeBackTimelineMotionReduced() {
-		const tl = gsap.timeline();
-		tl.to(back, { scale: 1, duration: 0 })
-			.to(spinPoles, { opacity: 0, duration: 0 })
-			.to(back.children, { opacity: 0, duration: 0 })
-			.to(back, { rotateY: '0deg', duration: 0 })
-			.to(back, { opacity: 1 }, '<')
-			.to(front.children, { opacity: 0 }, '<')
-			.to(back.children, { opacity: 1 });
-
-		return tl.paused(true);
-	}
-
-	function hideBackTimeline() {
-		// Animation sequence for hiding the back of the card
-		const tl = gsap.timeline();
-		tl.to(front, { scale: 0.9, duration: 0.2, ease: 'power4.easeOut' })
-			.to(back, { scale: 0.9, duration: 0.2, ease: 'power4.easeOut' }, '<')
-			.to(front, { rotateY: '0deg', duration: 0.3 }, 0.15)
-			.to(front, { opacity: 1, duration: 0.2 }, '<')
-			.to(back, { rotateY: '-180deg', duration: 0.2, ease: 'power4.easeOut' }, '<')
-			.to(back, { opacity: 0, duration: 0.2 }, '<')
-			.to(backText, { opacity: 0, duration: 0.1 }, '<')
-			.to(back, { scale: 1, duration: 0.05, ease: 'power4.easeIn' }, 0.2)
-			.to(front, { scale: 1, duration: 0.1, ease: 'power4.easeIn' }, '<')
-			.to(back, { scale: 0.01, duration: 0.1 });
-
-		return tl.paused(true);
-	}
-
-	function hideBackTimelineMotionReduced() {
-		const tl = gsap.timeline();
-		tl.to(back.children, { opacity: 0 })
-			.to(front.children, { opacity: 1 })
-			.to(front.querySelector('.opacity-80'), { opacity: 0.8 }, '<')
-			.to(back, { opacity: 0 }, '<')
-			.to(back, { scale: 0.01, duration: 0 });
-
-		return tl.paused(true);
-	}
-
-	// Event Handlers
-
-	function reset() {
-		// Reset the card to its initial state
-		const tl = gsap.timeline();
-		tl.to(back, { rotateY: '-180deg' }, '<')
-			.to(back, { opacity: 0, duration: 0.2 }, '<')
-			.to(backText, { opacity: 0, duration: 0 }, '<');
-
-		return tl;
-	}
-
-	function seeBack() {
-		// Show the back of the card
-		if (frontOrBack === 'back') return;
-		frontOrBack = 'back';
-
-		if (loading === true) return;
-
-		if ($prefersReducedMotion) {
-			seeBackTimelineMotionReduced().play();
-			return;
-		}
-
-		seeBackTimeline().play();
-		return;
-	}
-
-	function hideBack() {
-		// Hide the back of the card
-		if (frontOrBack === 'front') return;
-		frontOrBack = 'front';
-
-		if (loading === true) return;
-
-		if ($prefersReducedMotion) {
-			hideBackTimelineMotionReduced().play();
-			return;
-		}
-
-		setTimeout(() => hideBackTimeline().play(), 200);
-		return;
-	}
-
-	function handleClickMessage() {
-		loading = true;
-	}
-
-	function handleFocusMessage(event: Event) {
-		if (event.type === 'focus') {
-			seeBack();
-		} else if (event.type === 'blur') {
-			hideBack();
-		}
-	}
-
-	// Lifecycle Events
-	onMount(() => {
-		reset().play();
-	});
 </script>
 
-<div on:mouseenter={seeBack} on:mouseleave={hideBack} role="presentation" class="studio-card">
-	<!-- Front of Card -->
-	<div class="card-front" bind:this={front}>
-		<div class="logo-container">
-			<p class="logo-text">{logo}</p>
+<a
+	href={card.destinationUrl}
+	aria-labelledby={'title-' + card.id}
+	aria-describedby={'description-' + card.id}
+	class:turning
+	onpointerenter={turn}
+	onfocus={(event) => event.currentTarget.matches(':focus-visible') && turn()}
+>
+	<div class="card" bind:this={panel}>
+		<div class="front">
+			<div class="photo">
+				<!-- Wider than the card, since a landscape photo is cropped to the portrait frame. -->
+				<OptimizedImage src={card.imageUrl} alt={card.imageAlt} sizes="480px" />
+			</div>
+			<span aria-hidden="true">{card.logoText}</span>
+			<div class="titles">
+				<h2 id={'title-' + card.id}>{card.title}</h2>
+				{#if card.subtitle}
+					<p class="medium">{card.subtitle}</p>
+				{/if}
+			</div>
 		</div>
-		<div class="title-container">
-			<h2>{title}</h2>
-			<p><em>{subtitle}</em></p>
+		<div class="back">
+			<p id={'description-' + card.id}>{card.description}</p>
+			<div class="invitation">
+				{card.buttonText}&nbsp;<LinkArrow
+					size="inline"
+					direction={external ? 'external' : 'forward'}
+				/>
+			</div>
 		</div>
-		<OptimizedImage
-			{src}
-			{alt}
-			class="background-image"
-			sizes="(min-width: 1024px) 316px, (min-width: 768px) 50vw, 100vw"
-		/>
-		<div class="gradient-overlay"></div>
 	</div>
-
-	<!-- Back of Card -->
-	<div class="card-back" bind:this={back}>
-		<p bind:this={backText} class="description">
-			<em>{description}</em>
-		</p>
-
-		{#if loading}
-			<Button disabled>please hold...</Button>
-		{:else}
-			<LinkButton
-				href={url}
-				on:click={handleClickMessage}
-				on:focus={handleFocusMessage}
-				on:blur={handleFocusMessage}
-				size="lg"
-			>
-				{buttonText}
-			</LinkButton>
-		{/if}
-	</div>
-
-	<!-- Spin Poles -->
-	<div bind:this={spinPoles} class="spin-poles">
-		<div class="pole pole-bottom"></div>
-		<div class="pole pole-top"></div>
-	</div>
-</div>
+</a>
 
 <style>
-	.studio-card {
-		--studio-card-bg: var(--color-accent);
-		display: flex;
-		position: relative;
-		justify-content: center;
-		cursor: default;
-		box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--color-fixed-black) 25%, transparent);
-		border: 2px solid var(--color-fixed-white);
+	@property --card-turn {
+		syntax: '<angle>';
+		inherits: true;
+		initial-value: 0deg;
+	}
+	/* Runs from 0 to 1 on the way over and back to 0 on the way home. */
+	@property --card-travel {
+		syntax: '<number>';
+		inherits: false;
+		initial-value: 0;
+	}
+	/* The card lies unfolded, its back below its front, so a touch reader sees the description and
+	   opens the link in one tap. A mouse or trackpad gets the flip instead. */
+	a {
+		--edge-width: 2px;
+		--edge: var(--edge-width) solid var(--color-fixed-white);
+		display: grid;
+		container-type: inline-size;
 		border-radius: var(--radius-24);
-		aspect-ratio: 2/3;
-		width: 20rem;
-		overflow: hidden;
 	}
-
-	@media (prefers-color-scheme: dark) {
-		.studio-card {
-			--studio-card-bg: var(--color-bg);
-		}
+	a:is(:hover, :focus-visible) {
+		text-decoration: none;
 	}
-
-	.card-front,
-	.card-back {
-		display: flex;
-		position: absolute;
-		flex-direction: column;
-		justify-content: center;
-		align-items: center;
-		border-radius: var(--radius-24);
-		background-color: var(--studio-card-bg);
-		width: 100%;
-		height: 100%;
-		overflow: hidden;
-		object-fit: cover;
+	.card {
+		display: grid;
+		grid-template: auto 1fr / minmax(0, 1fr);
+		box-shadow: var(--shadow-3);
+		border-radius: inherit;
+		color: var(--color-fixed-white);
+		text-align: center;
+		overflow-wrap: break-word;
 	}
-
-	.card-front {
-		gap: var(--space-64);
-	}
-
-	.card-back {
+	/* Unlike `hidden`, `clip` lets a face grow past its aspect ratio to fit its text. */
+	.front,
+	.back {
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
 		align-items: center;
-		opacity: 0;
-		box-sizing: border-box;
-		padding: var(--space-96) var(--space-48);
-		--_button-accent: var(--color-fixed-white);
-		--_button-bg: var(--studio-card-bg);
+		border: var(--edge);
+		background: var(--color-card);
+		overflow: clip;
 	}
-
-	.logo-container {
-		display: flex;
+	.front {
 		position: relative;
-		justify-content: center;
-		align-items: center;
-		z-index: 10;
-		border: 2px solid var(--color-fixed-white);
-		border-radius: 50%;
-		background-color: var(--studio-card-bg);
-		width: 4.5rem;
-		height: 4.5rem;
+		gap: min(var(--space-64), 14cqi);
+		border-radius: var(--radius-24) var(--radius-24) 0 0;
+		isolation: isolate;
+		padding: var(--space-24) min(var(--space-16), 5cqi);
+		aspect-ratio: 4/5;
 	}
-
-	.logo-text {
-		--logo-text-font-size: 2.75rem;
-		color: var(--color-fixed-white);
-		font-weight: 500;
-		font-size: var(--logo-text-font-size);
-		font-family: 'Euphoria Script', cursive;
-	}
-
-	.title-container {
-		z-index: 10;
-	}
-
-	.title-container h2 {
-		margin-bottom: var(--space-24);
-		color: var(--color-fixed-white);
-		font-weight: 300;
-		font-size: var(--font-size-36);
-		letter-spacing: 0.15em;
-		text-align: center;
-	}
-
-	.title-container p {
-		font-size: var(--font-size-24);
-		text-align: center;
-	}
-
-	.title-container em {
-		color: var(--color-fixed-white);
-	}
-
-	.card-front :global(.background-image) {
+	.photo,
+	.photo :global(img),
+	.photo::after {
 		position: absolute;
-		opacity: 0.8;
+		inset: 0;
 		width: 100%;
 		height: 100%;
+	}
+	.photo {
+		z-index: -1;
+	}
+	.photo :global(img) {
 		object-fit: cover;
 	}
-
-	.gradient-overlay {
-		position: absolute;
-		opacity: 0.8;
+	/* The scrim holds steady behind the text, then clears toward the top of the photo. */
+	.photo::after {
 		background: linear-gradient(
 			to top,
-			color-mix(in srgb, var(--studio-card-bg) 92%, var(--color-fixed-black)),
-			transparent
+			color-mix(in srgb, var(--color-card) 88%, transparent),
+			var(--color-card-scrim) 40% 62%,
+			color-mix(in srgb, var(--color-card) 15%, transparent)
 		);
+		content: '';
+	}
+	span {
+		display: grid;
+		flex: none;
+		place-items: center;
+		border: var(--edge);
+		border-radius: 50%;
+		background: var(--color-card);
+		aspect-ratio: 1;
+		width: min(4.5rem, 22cqi);
+		font-size: min(var(--font-size-40), 12.5cqi);
+		line-height: 1;
+		font-family: var(--font-script);
+	}
+	.titles {
 		width: 100%;
-		height: 100%;
-		object-fit: cover;
 	}
-
-	.description {
-		margin-bottom: var(--space-32);
-		max-width: 100%;
-		font-size: var(--font-size-24);
-		text-align: center;
+	/* Sized to the card, so the longest single word, "anthropotpourri", fits on one line. The margin
+	   balances the space that tracking leaves after the last letter. */
+	h2 {
+		margin-inline-end: -0.1em;
+		font-weight: var(--font-weight-light);
+		font-size: min(var(--font-size-36), 9.75cqi);
+		line-height: 1.2;
+		letter-spacing: 0.1em;
 	}
-
-	.description em {
-		color: var(--color-fixed-white);
+	p {
+		font-style: italic;
+		font-size: var(--font-size-18);
+		line-height: 1.5;
+		text-wrap: pretty;
 	}
-
-	.spin-poles {
-		display: flex;
-		position: relative;
-		z-index: -20;
-		height: 100%;
-		object-fit: cover;
+	.medium {
+		margin-top: var(--space-12);
+		font-size: min(var(--font-size-24), 7.5cqi);
+		line-height: 1.3;
+		text-wrap: balance;
 	}
-
-	.pole {
-		background-color: var(--studio-card-bg);
-		width: 0.25rem;
-		height: 5%;
+	.back {
+		gap: var(--space-20);
+		border-top: 0;
+		border-radius: 0 0 var(--radius-24) var(--radius-24);
+		padding: var(--space-24) min(var(--space-24), 7cqi);
 	}
-
-	.pole-bottom {
-		align-self: flex-end;
+	.invitation {
+		border: var(--ui-control-border-width) solid currentColor;
+		border-radius: var(--ui-control-radius);
+		padding: var(--space-12) var(--space-20);
+		font-weight: var(--font-weight-regular);
+		font-size: var(--font-size-16);
+		line-height: 1.3;
+		text-wrap: balance;
 	}
-
-	.pole-top {
-		align-self: flex-start;
+	@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+		a {
+			position: relative;
+			perspective: 100rem;
+			aspect-ratio: 2/3;
+		}
+		/* The frame holds still. The card shrinks inside it and turns on two short spindles, each as
+		   long as the gap it opens. */
+		a::before {
+			position: absolute;
+			z-index: -1;
+			inset: 0;
+			box-shadow: var(--shadow-3);
+			border: var(--edge);
+			border-radius: inherit;
+			background: linear-gradient(
+					var(--color-accent) 5%,
+					transparent 5% 95%,
+					var(--color-accent) 95%
+				)
+				center / var(--space-4) no-repeat;
+			content: '';
+		}
+		.card {
+			grid-template-rows: 1fr;
+			transform-style: preserve-3d;
+			rotate: y var(--card-turn);
+			scale: calc(1 - 0.1 * sin(180deg * var(--card-travel)));
+			margin: var(--edge-width);
+			box-shadow: none;
+			border-radius: calc(var(--radius-24) - var(--edge-width));
+		}
+		a:is(:hover, :focus-visible, .turning) .card {
+			--card-turn: 180deg;
+			--card-travel: 1;
+		}
+		.front,
+		.back {
+			grid-area: 1 / 1;
+			backface-visibility: hidden;
+			border: 0;
+			border-radius: inherit;
+		}
+		/* WebKit can paint the mirrored back through the front in software rendering, so each face
+		   also hides itself as the card passes edge-on. */
+		.front {
+			opacity: clamp(0, 999 * cos(var(--card-turn)), 1);
+			aspect-ratio: auto;
+		}
+		.back {
+			gap: var(--space-32);
+			rotate: y 180deg;
+			opacity: clamp(0, -999 * cos(var(--card-turn)), 1);
+		}
+		.back p {
+			font-size: min(var(--font-size-24), 7.2cqi);
+		}
+		.invitation {
+			font-size: min(var(--font-size-20), 6.5cqi);
+		}
 	}
-
-	@media (min-width: 640px) {
-		.card-back {
-			padding: var(--space-40) var(--space-16);
+	@media (prefers-reduced-motion: no-preference) {
+		/* Coming home, the card waits, draws in to bare its spindles, then snaps round and seats. */
+		.card {
+			transition:
+				--card-travel var(--duration-slow) linear 200ms,
+				--card-turn var(--duration-base) cubic-bezier(0.45, 0, 0.25, 1) 320ms,
+				transform var(--duration-base) var(--ease-standard);
+		}
+		/* Going over, it starts at once, swings past the back and springs into place. It seats last,
+		   so the swing clears the frame. */
+		a:is(:hover, :focus-visible, .turning) .card {
+			transition:
+				--card-travel var(--duration-slower) cubic-bezier(0.2, 0.6, 0.5, 1),
+				--card-turn 520ms cubic-bezier(0.5, 0, 0.3, 1.4),
+				transform var(--duration-base) var(--ease-standard);
+		}
+		a:active .card {
+			transform: scale(0.97);
 		}
 	}
 </style>

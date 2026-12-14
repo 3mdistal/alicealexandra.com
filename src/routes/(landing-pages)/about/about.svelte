@@ -8,6 +8,7 @@
 	const Mirror = `https://${IMAGE_DOMAIN}/site/images/mirror.webp`;
 	const Owl = `https://${IMAGE_DOMAIN}/site/images/owl.webp`;
 	import Socials from '#lib/icons/socials.svelte';
+	import Crocuses from './crocuses.svelte';
 
 	const hand = `https://${IMAGE_DOMAIN}/site/images/flowers-in-hand.webp`;
 
@@ -30,6 +31,7 @@
 		<section>
 			<h1>i’m alice, a<br />digital creator.</h1>
 			<div class="hand">
+				<Crocuses />
 				<OptimizedImage
 					src={hand}
 					alt="A painted hand holding out flowers."
@@ -105,6 +107,7 @@
 		line-height: 1.65;
 	}
 	.opening {
+		container-type: inline-size;
 		background: var(--color-bg);
 		overflow: clip;
 	}

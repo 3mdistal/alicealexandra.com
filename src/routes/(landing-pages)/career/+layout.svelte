@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { spring } from '#lib/styles/spring.ts';
 	import { IMAGE_DOMAIN } from '#lib/utils/images.ts';
+	import FallingCards from './falling-cards.svelte';
 	import type { Snippet } from 'svelte';
 	let { children }: { children: Snippet } = $props();
 	const home = $derived(page.url.pathname === '/career');
@@ -59,6 +60,7 @@
 						d="M-5000 118H-210 Q-95 118 8 146C322 263 598 34 1008 146Q1150 186 1310 186H6000V900H-5000Z"
 					/>
 				</svg>
+				<FallingCards compact={!home} />
 			</div>
 		</div>
 	</header>
