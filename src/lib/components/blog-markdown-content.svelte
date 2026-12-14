@@ -1,5 +1,4 @@
 <script lang="ts">
-	import '#lib/styles/prose.css';
 	import { afterUpdate, onMount, tick } from 'svelte';
 	import { enhanceInterludeVideos } from '#lib/blog/interlude-videos.ts';
 	import type { ImageSize } from '#lib/blog/image-size.ts';
@@ -8,7 +7,7 @@
 	import darkCodeTheme from 'highlight.js/styles/github-dark.min.css?url';
 
 	export let markdown = '';
-	export let contentClass = 'prose';
+	export let contentClass = '';
 	export let emptyText = 'No content available.';
 	export let imageSizes: Record<string, ImageSize> = {};
 
@@ -51,7 +50,7 @@
 </svelte:head>
 
 {#if htmlContent}
-	<div class={contentClass} bind:this={context}>
+	<div data-prose class={contentClass} bind:this={context}>
 		{@html htmlContent}
 	</div>
 {:else}

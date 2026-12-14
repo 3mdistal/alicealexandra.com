@@ -95,6 +95,20 @@ for (const [width, height] of VIEWPORTS) {
 	});
 }
 
+test('Career stays on its wave when hovering preloads the page', async ({ page }) => {
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await settledHomepage(page, 1280, 720);
+	const link = page.locator('.homepage-section-link.career');
+	const preload = page.waitForResponse(/\/career\/__data\.json/);
+	await link.hover();
+	await preload;
+	const careerHits = async () =>
+		(await inspectLayout(page)).labels.find(({ name }) => name === 'career')?.hits;
+	expect(await careerHits()).toEqual(Array(5).fill('career'));
+	await page.locator('.homepage-section-link.studio').hover();
+	expect(await careerHits()).toEqual(Array(5).fill('career'));
+});
+
 test('wave depth adapts to the canvas while the middle aspect ratios stay stable', async ({
 	page
 }) => {
@@ -124,7 +138,6 @@ test('resizing and enlarged text keep every section reachable on a short screen'
 	await settledHomepage(page, 1280, 720);
 	await page.setViewportSize({ width: 320, height: 280 });
 	await page.addStyleTag({ content: 'html { font-size: 200% }' });
-	// Reduced motion still transitions lengths for 1ms. Tab after the new layout settles.
 	await expect(page.locator('.homepage-section-link.about')).toHaveCSS('font-size', '36px');
 	await page.evaluate(async () => {
 		await Promise.all(document.getAnimations().map((animation) => animation.finished));

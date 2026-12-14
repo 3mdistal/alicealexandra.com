@@ -126,33 +126,22 @@ notionId: 'original-notion-uuid'
 ---
 ```
 
-### External scraped snapshots (Builder.io)
+### Career archives
 
-Builder.io blog posts authored by Alice are captured as a static snapshot and committed in the
-private `teenylilcontent` repo to preserve build-time reliability.
+The Career landing page pairs selected projects with Builder writing and public pull requests. Select the featured article by its URL slug and the related changes by their PR numbers in the Career page’s server loader. Only the pull request archive sends the full searchable list to the browser.
 
-**Snapshot location**
-
-- `content/career/builder.json`
-
-**Update cadence**
-
-- Manual updates (run when a new Builder.io post ships).
-
-**Timestamps**
-
-- `generatedAt`: when the scraper was last run.
-- `dataUpdatedAt`: when the list last changed (this is the value surfaced in the UI as "Last updated").
-
-**How to update**
+Vercel refreshes these sources at build time. To refresh a local content checkout, run the following commands from the site root.
 
 ```bash
-pnpm scrape:builder
+pnpm scrape:builder --concurrency 3
+node scripts/refresh-career.mjs
 ```
 
-This script fetches Builder.io RSS (fallback to sitemap), filters blog posts authored by
-Alice, and writes the snapshot to `content/career/builder.json`. The list is a curated
-snapshot and may not be exhaustive.
+- Builder.io uses the blog sitemap and an author allowlist. Vercel writing comes from `content/career/publications.json`.
+- Parasail uses the blog sitemap and published author credits. Add new publications in `src/lib/server/career/archive.ts` once there’s work to show.
+- GitHub uses public merged PRs by `3mdistal` in BuilderIO and Vercel. The refresh reads only public data, without a GitHub token. It rechecks three days before the latest recorded merge and splits large searches into smaller date ranges.
+
+The refresh combines the bundled history in `src/lib/server/career/` with the last published `/career/archive.json`, then writes the new snapshots to `content/career/`. Local builds without these files use the bundled history. Check the build log for source errors. A failed request keeps previous entries. These are historical records, so removing an article or PR upstream does not erase it from an existing snapshot.
 
 ## Adding New Content
 

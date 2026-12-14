@@ -49,10 +49,33 @@ const HOME_PAIRS: Pair[] = ['about', 'studio', 'career', 'blog', 'news'].map((se
 	[`--home-${section}-bg`]
 ]);
 
-// The changelog's "Removed" pills.
-const NEWS_PAIRS: Pair[] = [['--color-danger-text', ['--color-surface', '--color-bg']]];
+const NEWS_PAIRS: Pair[] = [
+	'--color-text',
+	'--color-text-muted',
+	'--color-news-career',
+	'--color-news-studio',
+	'--color-news-blog'
+].map((text): Pair => [text, ['--color-reading-bg']]);
 
-const THEME_PAIRS: Partial<Record<SiteTheme, Pair[]>> = { home: HOME_PAIRS, news: NEWS_PAIRS };
+const THEME_PAIRS: Partial<Record<SiteTheme, Pair[]>> = {
+	home: HOME_PAIRS,
+	news: NEWS_PAIRS,
+	career: [
+		['--color-text', ['--color-reading-bg']],
+		['--color-text-muted', ['--color-reading-bg']],
+		['--color-reading-accent', ['--color-reading-bg']]
+	],
+	studio: [
+		['--color-text', ['--color-reading-bg']],
+		['--color-fixed-white', ['--color-card']],
+		// A card's title over the brightest photo possible, a pure white one.
+		['--color-fixed-white', ['--color-card-scrim', '--color-fixed-white']]
+	],
+	blog: [
+		['--color-reading-text', ['--color-reading-bg']],
+		['--color-reading-muted', ['--color-reading-bg']]
+	]
+};
 
 const PROSE_PAIRS: Pair[] = [
 	...[

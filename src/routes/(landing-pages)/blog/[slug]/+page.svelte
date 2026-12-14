@@ -500,7 +500,7 @@
 					>
 						<BlogMarkdownContent
 							markdown={editorDraft.content}
-							contentClass="prose editor-preview-content"
+							contentClass="editor-preview-content"
 							imageSizes={data.imageSizes}
 						/>
 					</div>
@@ -519,14 +519,6 @@
 </div>
 
 <style>
-	:global(html),
-	:global(body) {
-		margin: 0;
-		background-color: var(--color-content-bg) !important;
-		padding: 0;
-		min-height: 100vh;
-	}
-
 	.page-wrapper {
 		position: relative;
 		z-index: 1;
@@ -541,7 +533,7 @@
 		max-width: calc(var(--content-column) + 2 * var(--content-gutter));
 		color: var(--color-content-text);
 
-		/* Wider for the owner editor's two panes; .prose stays centered at
+		/* Wider for the owner editor's two panes; [data-prose] stays centered at
 		   --content-column, so the reading column doesn't move. */
 		@media (min-width: 1280px) {
 			padding-block: var(--content-space-xl);
@@ -549,7 +541,8 @@
 		}
 	}
 
-	.blog-container > div:not(.prose):not(.editor-layout):not(.editor-toolbar):not(.editor-feedback) {
+	.blog-container
+		> div:not([data-prose]):not(.editor-layout):not(.editor-toolbar):not(.editor-feedback) {
 		margin: 0 auto;
 		width: 100%;
 		max-width: 900px;

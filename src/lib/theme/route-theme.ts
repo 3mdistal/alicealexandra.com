@@ -1,5 +1,5 @@
 export type SiteTheme = 'home' | 'about' | 'studio' | 'career' | 'blog' | 'news';
-export type SiteSurface = 'default' | 'content';
+export type SiteSurface = 'default' | 'content' | 'article';
 
 export function getTheme(pathname: string): SiteTheme {
 	if (pathname === '/' || pathname === '') return 'home';
@@ -13,6 +13,7 @@ export function getTheme(pathname: string): SiteTheme {
 }
 
 export function getSurface(pathname: string): SiteSurface {
+	if (/^\/blog\/[^/]/.test(pathname)) return 'article';
 	if (pathname.startsWith('/studio/postcards')) return 'content';
 	if (pathname.startsWith('/studio/illustrations')) return 'content';
 	if (pathname.startsWith('/studio/tall-tales')) return 'content';

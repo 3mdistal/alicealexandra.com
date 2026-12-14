@@ -1,5 +1,4 @@
 <script lang="ts">
-	import '#lib/styles/prose.css';
 	import { marked } from 'marked';
 	import WritingEditorShell from '#lib/components/writing-editor-shell.svelte';
 	import type { Postcard, PostcardFrontmatter } from '#lib/content/postcards.ts';
@@ -317,7 +316,7 @@
 							{#if displayedPostcard.description}
 								<p class="editor-preview-description">{displayedPostcard.description}</p>
 							{/if}
-							<div class="prose editor-preview-prose">
+							<div class="editor-preview-prose" data-prose>
 								{@html htmlContent}
 							</div>
 						</div>
@@ -330,7 +329,7 @@
 	{#if !isEditMode}
 		<article class="postcard-content">
 			{#if htmlContent}
-				<div class="prose">
+				<div data-prose>
 					{@html htmlContent}
 				</div>
 			{:else}

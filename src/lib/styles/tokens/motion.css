@@ -38,6 +38,8 @@
 		animation-duration: 1ms !important;
 		animation-iteration-count: 1 !important;
 		transition-delay: 0ms !important;
-		transition-duration: 1ms !important;
+		/* A nonzero duration starts an implicit transition on every element.
+		   Inherited colors can then lag behind a route change by a frame per level. */
+		transition-duration: 0s !important;
 	}
 }
