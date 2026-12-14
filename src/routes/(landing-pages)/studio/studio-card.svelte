@@ -2,15 +2,29 @@
 	import LinkArrow from '#lib/components/ui/link-arrow.svelte';
 	import OptimizedImage from '#lib/components/ui/optimized-image.svelte';
 	import type { StudioCard } from '#lib/content/studio.ts';
+	import type { TransitionEventHandler } from 'svelte/elements';
 
 	let { card }: { card: StudioCard } = $props();
 	const external = $derived(/^https?:\/\//.test(card.destinationUrl));
+
+	// Once a card starts to turn it finishes, even if the pointer has already left. A quick sweep
+	// then leaves a trail of cards turning back one after another, and none stops partway round.
+	let turning = $state(false);
+	const finishTurn: TransitionEventHandler<HTMLAnchorElement> = (event) => {
+		if (event.propertyName !== '--card-turn') return;
+		turning =
+			event.type === 'transitionrun' && event.currentTarget.matches(':hover, :focus-visible');
+	};
 </script>
 
 <a
 	href={card.destinationUrl}
 	aria-labelledby={'title-' + card.id}
 	aria-describedby={'description-' + card.id}
+	class:turning
+	ontransitionrun={finishTurn}
+	ontransitionend={finishTurn}
+	ontransitioncancel={finishTurn}
 >
 	<div class="card">
 		<div class="front">
@@ -39,9 +53,22 @@
 </a>
 
 <style>
+	@property --card-turn {
+		syntax: '<angle>';
+		inherits: true;
+		initial-value: 0deg;
+	}
+	/* Runs from 0 to 1 on the way over and back to 0 on the way home. */
+	@property --card-travel {
+		syntax: '<number>';
+		inherits: false;
+		initial-value: 0;
+	}
 	/* The card lies unfolded, its back below its front, so a touch reader sees the description and
 	   opens the link in one tap. A mouse or trackpad gets the flip instead. */
 	a {
+		--edge-width: 2px;
+		--edge: var(--edge-width) solid var(--color-fixed-white);
 		display: grid;
 		container-type: inline-size;
 		border-radius: var(--radius-24);
@@ -50,7 +77,6 @@
 		text-decoration: none;
 	}
 	.card {
-		--edge: 2px solid var(--color-fixed-white);
 		display: grid;
 		grid-template: auto 1fr / minmax(0, 1fr);
 		box-shadow: var(--shadow-3);
@@ -156,28 +182,57 @@
 	}
 	@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
 		a {
+			position: relative;
 			perspective: 100rem;
+			aspect-ratio: 2/3;
+		}
+		/* The frame holds still. The card shrinks inside it and turns on two short spindles, each as
+		   long as the gap it opens. */
+		a::before {
+			position: absolute;
+			z-index: -1;
+			inset: 0;
+			box-shadow: var(--shadow-3);
+			border: var(--edge);
+			border-radius: inherit;
+			background: linear-gradient(
+					var(--color-accent) 5%,
+					transparent 5% 95%,
+					var(--color-accent) 95%
+				)
+				center / var(--space-4) no-repeat;
+			content: '';
 		}
 		.card {
 			grid-template-rows: 1fr;
 			transform-style: preserve-3d;
-			rotate: y 0deg;
-			aspect-ratio: 2/3;
+			rotate: y var(--card-turn);
+			scale: calc(1 - 0.1 * sin(180deg * var(--card-travel)));
+			margin: var(--edge-width);
+			box-shadow: none;
+			border-radius: calc(var(--radius-24) - var(--edge-width));
+		}
+		a:is(:hover, :focus-visible, .turning) .card {
+			--card-turn: 180deg;
+			--card-travel: 1;
 		}
 		.front,
 		.back {
 			grid-area: 1 / 1;
 			backface-visibility: hidden;
-			border: var(--edge);
+			border: 0;
 			border-radius: inherit;
 		}
+		/* WebKit can paint the mirrored back through the front in software rendering, so each face
+		   also hides itself as the card passes edge-on. */
 		.front {
+			opacity: clamp(0, 999 * cos(var(--card-turn)), 1);
 			aspect-ratio: auto;
 		}
 		.back {
 			gap: var(--space-32);
 			rotate: y 180deg;
-			opacity: 0;
+			opacity: clamp(0, -999 * cos(var(--card-turn)), 1);
 		}
 		.back p {
 			font-size: min(var(--font-size-24), 7.2cqi);
@@ -185,30 +240,25 @@
 		.invitation {
 			font-size: min(var(--font-size-20), 6.5cqi);
 		}
-		a:is(:hover, :focus-visible) .card {
-			rotate: y 180deg;
-		}
-		/* WebKit can paint the mirrored back through the front in software rendering.
-		   Switch faces when the flip's easing curve reaches 90 degrees. */
-		.front,
-		.back {
-			transition: opacity 0s calc(var(--duration-slower) * 0.14);
-		}
-		a:is(:hover, :focus-visible) .front {
-			opacity: 0;
-		}
-		a:is(:hover, :focus-visible) .back {
-			opacity: 1;
-		}
 	}
 	@media (prefers-reduced-motion: no-preference) {
+		/* Coming home, the card waits, draws in to bare its spindles, then snaps round and seats. */
 		.card {
 			transition:
-				rotate var(--duration-slower) cubic-bezier(0.35, 1.4, 0.5, 1),
-				scale var(--duration-base) var(--ease-standard);
+				--card-travel var(--duration-slow) linear 200ms,
+				--card-turn var(--duration-base) cubic-bezier(0.45, 0, 0.25, 1) 320ms,
+				transform var(--duration-base) var(--ease-standard);
+		}
+		/* Going over, it starts at once, swings past the back and springs into place. It seats last,
+		   so the swing clears the frame. */
+		a:is(:hover, :focus-visible, .turning) .card {
+			transition:
+				--card-travel var(--duration-slower) cubic-bezier(0.2, 0.6, 0.5, 1),
+				--card-turn 520ms cubic-bezier(0.5, 0, 0.3, 1.4),
+				transform var(--duration-base) var(--ease-standard);
 		}
 		a:active .card {
-			scale: 0.97;
+			transform: scale(0.97);
 		}
 	}
 </style>

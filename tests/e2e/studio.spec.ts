@@ -1,5 +1,32 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { loadStudioCards } from '../../src/lib/content/studio.ts';
+
+// Pauses the card's transitions as they start, so a test can step to any moment of the turn.
+async function stepTurn(card: Locator) {
+	await card.evaluate((el) =>
+		el.addEventListener('transitionrun', () => el.getAnimations().forEach((turn) => turn.pause()))
+	);
+	return {
+		async at(ms: number) {
+			await expect.poll(() => card.evaluate((el) => el.getAnimations().length)).toBeGreaterThan(0);
+			return card.evaluate((el, ms) => {
+				for (const turn of el.getAnimations()) {
+					turn.pause();
+					turn.currentTime = ms;
+				}
+				const face = (name: string) => Number(getComputedStyle(el.querySelector(name)!).opacity);
+				const { rotate, scale } = getComputedStyle(el);
+				return {
+					angle: parseFloat(rotate.replace('y ', '')),
+					scale: Number(scale),
+					front: face('.front'),
+					back: face('.back')
+				};
+			}, ms);
+		},
+		finish: () => card.evaluate((el) => el.getAnimations().forEach((turn) => turn.finish()))
+	};
+}
 
 test('the inkwell clears the collection list from phone to desktop', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -36,25 +63,74 @@ test('each collection has an accessible description and one direct link', async 
 	}
 });
 
-test('hover turns the card from its photo to its description', async ({ page }) => {
+test('the card springs past its back, then draws in before it snaps home', async ({ page }) => {
 	test.skip(!(await loadStudioCards()).length, 'No cards');
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
 	await page.goto('/studio');
 	const link = page.getByRole('list', { name: 'Studio collections' }).getByRole('link').first();
 	const card = link.locator('.card');
-	await expect(link.locator('.back')).toHaveCSS('opacity', '0');
-	await card.evaluate((el) => {
-		el.addEventListener('transitionrun', (event) => {
-			if (event instanceof TransitionEvent && event.propertyName === 'rotate') {
-				el.dataset['turning'] = 'true';
-			}
-		});
-	});
+	const turn = await stepTurn(card);
+
 	await link.hover();
-	await expect(card).toHaveAttribute('data-turning', 'true');
+	const leaving = await turn.at(150);
+	expect(leaving).toMatchObject({ front: 1, back: 0 });
+	expect(leaving.scale).toBeLessThan(0.95);
+	const swing = await turn.at(400);
+	expect(swing).toMatchObject({ front: 0, back: 1 });
+	expect(swing.angle).toBeGreaterThan(185);
+	await turn.finish();
 	await expect(card).toHaveCSS('rotate', 'y 180deg');
 	await expect(link.locator('.front')).toHaveCSS('opacity', '0');
 	await expect(link.locator('.back')).toHaveCSS('opacity', '1');
+
+	await page.mouse.move(0, 0);
+	expect(await turn.at(190)).toEqual({ angle: 180, scale: 1, front: 0, back: 1 });
+	const drawnIn = await turn.at(310);
+	expect(drawnIn).toMatchObject({ angle: 180, front: 0, back: 1 });
+	expect(drawnIn.scale).toBeLessThan(0.95);
+	const homeward = await turn.at(450);
+	expect(homeward).toMatchObject({ front: 1, back: 0 });
+
+	// Caught on the way home, the card goes back over from where it is.
+	await link.hover();
+	const caught = await turn.at(0);
+	expect(Math.abs(caught.angle - homeward.angle)).toBeLessThan(5);
+	expect(Math.abs(caught.scale - homeward.scale)).toBeLessThan(0.02);
+	await turn.finish();
+	await expect(card).toHaveCSS('rotate', 'y 180deg');
+
+	await page.mouse.move(0, 0);
+	await turn.at(0);
+	await turn.finish();
+	await expect(card).toHaveCSS('rotate', 'y 0deg');
+	await expect(link.locator('.front')).toHaveCSS('opacity', '1');
+	await expect(link.locator('.back')).toHaveCSS('opacity', '0');
+});
+
+test('a card the pointer only brushes past still turns all the way over', async ({ page }) => {
+	test.skip(!(await loadStudioCards()).length, 'No cards');
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.goto('/studio');
+	const link = page.getByRole('list', { name: 'Studio collections' }).getByRole('link').first();
+	const card = link.locator('.card');
+	await card.evaluate((el) => {
+		el.addEventListener('transitionend', (event) => {
+			if (event instanceof TransitionEvent && event.propertyName === '--card-turn') {
+				el.dataset['stops'] += getComputedStyle(el).rotate + '; ';
+			}
+		});
+	});
+	// Retried until the page has hydrated and the pointer leaves partway through the turn.
+	await expect(async () => {
+		await page.mouse.move(0, 0);
+		await expect(card).toHaveCSS('rotate', 'y 0deg');
+		await card.evaluate((el) => (el.dataset['stops'] = ''));
+		await link.hover();
+		await expect(link).toHaveClass(/turning/, { timeout: 300 });
+		expect(await card.evaluate((el) => el.getAnimations().length)).toBeGreaterThan(0);
+		await page.mouse.move(0, 0);
+		await expect(card).toHaveAttribute('data-stops', 'y 180deg; y 0deg; ', { timeout: 4000 });
+	}).toPass();
 });
 
 test('hover and keyboard focus reveal the back without motion when requested', async ({ page }) => {
