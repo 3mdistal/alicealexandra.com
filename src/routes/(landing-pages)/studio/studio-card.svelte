@@ -2,19 +2,29 @@
 	import LinkArrow from '#lib/components/ui/link-arrow.svelte';
 	import OptimizedImage from '#lib/components/ui/optimized-image.svelte';
 	import type { StudioCard } from '#lib/content/studio.ts';
-	import type { TransitionEventHandler } from 'svelte/elements';
+	import { tick } from 'svelte';
 
 	let { card }: { card: StudioCard } = $props();
 	const external = $derived(/^https?:\/\//.test(card.destinationUrl));
 
-	// Once a card starts to turn it finishes, even if the pointer has already left. A quick sweep
-	// then leaves a trail of cards turning back one after another, and none stops partway round.
+	// A fast sweep can leave the card before the browser fires transitionrun. Hold the turn
+	// from entry until the outward rotation finishes, even if hover lasts less than a frame.
 	let turning = $state(false);
-	const finishTurn: TransitionEventHandler<HTMLAnchorElement> = (event) => {
-		if (event.propertyName !== '--card-turn') return;
-		turning =
-			event.type === 'transitionrun' && event.currentTarget.matches(':hover, :focus-visible');
-	};
+	let panel: HTMLDivElement;
+	async function turn() {
+		if (turning) return;
+		turning = true;
+		await tick();
+		const rotation = panel
+			?.getAnimations()
+			.find(
+				(animation) =>
+					animation instanceof CSSTransition && animation.transitionProperty === '--card-turn'
+			);
+		// Touch and reduced motion have no transition. A change in preference can cancel one.
+		if (rotation) await rotation.finished.catch(() => {});
+		turning = false;
+	}
 </script>
 
 <a
@@ -22,11 +32,10 @@
 	aria-labelledby={'title-' + card.id}
 	aria-describedby={'description-' + card.id}
 	class:turning
-	ontransitionrun={finishTurn}
-	ontransitionend={finishTurn}
-	ontransitioncancel={finishTurn}
+	onpointerenter={turn}
+	onfocus={(event) => event.currentTarget.matches(':focus-visible') && turn()}
 >
-	<div class="card">
+	<div class="card" bind:this={panel}>
 		<div class="front">
 			<div class="photo">
 				<!-- Wider than the card, since a landscape photo is cropped to the portrait frame. -->

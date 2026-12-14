@@ -107,30 +107,31 @@ test('the card springs past its back, then draws in before it snaps home', async
 	await expect(link.locator('.back')).toHaveCSS('opacity', '0');
 });
 
-test('a card the pointer only brushes past still turns all the way over', async ({ page }) => {
+test('a sweep shorter than one frame still turns each card over and back', async ({ page }) => {
 	test.skip(!(await loadStudioCards()).length, 'No cards');
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
 	await page.goto('/studio');
-	const link = page.getByRole('list', { name: 'Studio collections' }).getByRole('link').first();
-	const card = link.locator('.card');
-	await card.evaluate((el) => {
-		el.addEventListener('transitionend', (event) => {
-			if (event instanceof TransitionEvent && event.propertyName === '--card-turn') {
-				el.dataset['stops'] += getComputedStyle(el).rotate + '; ';
-			}
-		});
+	await page.waitForLoadState('networkidle');
+	const cards = page.getByRole('list', { name: 'Studio collections' }).locator('.card');
+	const count = Math.min(3, await cards.count());
+	expect(count).toBeGreaterThan(0);
+	// Dispatch the entire sweep synchronously so transitionrun cannot fire until after exit.
+	await cards.evaluateAll((items) => {
+		for (const card of items.slice(0, 3)) {
+			card.addEventListener('transitionend', (event) => {
+				if (event instanceof TransitionEvent && event.propertyName === '--card-turn') {
+					const stops = card.getAttribute('data-stops') ?? '';
+					card.setAttribute('data-stops', stops + getComputedStyle(card).rotate + '; ');
+				}
+			});
+			const link = card.closest('a')!;
+			link.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+			link.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+		}
 	});
-	// Retried until the page has hydrated and the pointer leaves partway through the turn.
-	await expect(async () => {
-		await page.mouse.move(0, 0);
-		await expect(card).toHaveCSS('rotate', 'y 0deg');
-		await card.evaluate((el) => (el.dataset['stops'] = ''));
-		await link.hover();
-		await expect(link).toHaveClass(/turning/, { timeout: 300 });
-		expect(await card.evaluate((el) => el.getAnimations().length)).toBeGreaterThan(0);
-		await page.mouse.move(0, 0);
-		await expect(card).toHaveAttribute('data-stops', 'y 180deg; y 0deg; ', { timeout: 4000 });
-	}).toPass();
+	for (let i = 0; i < count; i++) {
+		await expect(cards.nth(i)).toHaveAttribute('data-stops', 'y 180deg; y 0deg; ');
+	}
 });
 
 test('hover and keyboard focus reveal the back without motion when requested', async ({ page }) => {
