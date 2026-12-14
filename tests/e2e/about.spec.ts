@@ -23,7 +23,7 @@ test('mobile About keeps paragraphs separate and restores illustrated links and 
 		await expect(drawing).toHaveAttribute('alt', /illustrat|painted/i);
 });
 
-for (const width of [320, 390, 620, 820, 1440, 1920]) {
+for (const width of [320, 390, 540, 541, 600, 620, 820, 1440, 1920]) {
 	test(`the About opening lines up with News at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
 		await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -66,9 +66,12 @@ for (const width of [320, 390, 620, 820, 1440, 1920]) {
 test('enlarged About text clears the floating menu and flowers', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.goto('/about');
-	await page.addStyleTag({ content: 'html { font-size: 200% }' });
-	for (const width of [320, 390, 620, 820, 960]) {
+	const size = () => page.locator('h1').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+	for (const width of [320, 390, 600, 620, 820, 960]) {
 		await page.setViewportSize({ width, height: 900 });
+		const normal = await size();
+		const zoom = await page.addStyleTag({ content: 'html { font-size: 200% }' });
+		expect(await size(), `heading at ${width}px`).toBeGreaterThanOrEqual(normal);
 		const clear = await page.evaluate(async () => {
 			await document.fonts.ready;
 			const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
@@ -84,6 +87,7 @@ test('enlarged About text clears the floating menu and flowers', async ({ page }
 			};
 		});
 		expect(clear, `${width}px`).toEqual({ wordmark: true, heading: true });
+		await zoom.evaluate((style) => style.parentNode?.removeChild(style));
 	}
 });
 

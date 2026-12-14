@@ -159,6 +159,12 @@
 		line-height: 1.06;
 		letter-spacing: -0.042em;
 	}
+	/* Match the News column independently of when the flowers fit beside the text. */
+	@container (width > 540px) {
+		h1 {
+			font-size: max(var(--font-size-40), min(8.6cqw, 0.1 * var(--content-column)));
+		}
+	}
 	.hand {
 		position: relative;
 		margin-left: auto;
@@ -297,10 +303,6 @@
 		section {
 			--art: min(46cqw, 820px);
 			min-height: var(--art);
-		}
-		h1 {
-			/* 8.6% of the Blog and News column, which stops growing at 90px. */
-			font-size: max(var(--font-size-40), min(8.6cqw, 0.1 * var(--content-column)));
 		}
 		.hand {
 			position: absolute;
