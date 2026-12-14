@@ -20,7 +20,7 @@ test('the inkwell clears the collection list from phone to desktop', async ({ pa
 	}
 });
 
-test('each collection has a visible description and one direct link', async ({ page }) => {
+test('each collection has an accessible description and one direct link', async ({ page }) => {
 	const cards = await loadStudioCards();
 	await page.goto('/studio');
 	const gallery = page.getByRole('list', { name: 'Studio collections' });
@@ -29,9 +29,91 @@ test('each collection has a visible description and one direct link', async ({ p
 	for (const card of cards) {
 		const link = gallery.getByRole('link', { name: card.title, exact: true });
 		await expect(link).toHaveAttribute('href', card.destinationUrl);
-		await expect(link.getByText(card.description, { exact: true })).toBeVisible();
+		await expect(link).toHaveAccessibleDescription(card.description);
 		await expect(
 			link.locator(card.destinationUrl.startsWith('/') ? '.forward' : '.external')
 		).toBeVisible();
+	}
+});
+
+test('hover turns the card from its photo to its description', async ({ page }) => {
+	test.skip(!(await loadStudioCards()).length, 'No cards');
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.goto('/studio');
+	const link = page.getByRole('list', { name: 'Studio collections' }).getByRole('link').first();
+	const card = link.locator('.card');
+	await expect(link.locator('.back')).toHaveCSS('opacity', '0');
+	await card.evaluate((el) => {
+		el.addEventListener('transitionrun', (event) => {
+			if (event instanceof TransitionEvent && event.propertyName === 'rotate') {
+				el.dataset['turning'] = 'true';
+			}
+		});
+	});
+	await link.hover();
+	await expect(card).toHaveAttribute('data-turning', 'true');
+	await expect(card).toHaveCSS('rotate', 'y 180deg');
+	await expect(link.locator('.front')).toHaveCSS('opacity', '0');
+	await expect(link.locator('.back')).toHaveCSS('opacity', '1');
+});
+
+test('hover and keyboard focus reveal the back without motion when requested', async ({ page }) => {
+	test.skip(!(await loadStudioCards()).length, 'No cards');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/studio');
+	const link = page.getByRole('list', { name: 'Studio collections' }).getByRole('link').first();
+	const card = link.locator('.card');
+	await expect(card).toHaveCSS('rotate', 'y 0deg');
+	await link.hover();
+	await expect(card).toHaveCSS('rotate', 'y 180deg');
+	expect(await card.evaluate((el) => el.getAnimations().length)).toBe(0);
+	await page.mouse.move(0, 0);
+	await expect(card).toHaveCSS('rotate', 'y 0deg');
+	await page.getByRole('link', { name: 'tempo immaterial', exact: true }).focus();
+	await page.keyboard.press('Tab');
+	await expect(link).toBeFocused();
+	await expect(link).toHaveCSS('outline-style', 'solid');
+	await expect(link).not.toHaveCSS('outline-width', '0px');
+	await expect(card).toHaveCSS('rotate', 'y 180deg');
+});
+
+test.describe('touch', () => {
+	test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+	test('the description sits below the photo without a tap', async ({ page }) => {
+		test.skip(!(await loadStudioCards()).length, 'No cards');
+		await page.goto('/studio');
+		const link = page.getByRole('list', { name: 'Studio collections' }).getByRole('link').first();
+		const front = await link.locator('.front').boundingBox();
+		const back = await link.locator('.back').boundingBox();
+		expect(front && back && back.y >= front.y + front.height).toBe(true);
+		await page.getByRole('link', { name: 'tempo immaterial', exact: true }).focus();
+		await page.keyboard.press('Tab');
+		await expect(link).toBeFocused();
+		await expect(link).toHaveCSS('outline-style', 'solid');
+		await expect(link).not.toHaveCSS('outline-width', '0px');
+	});
+});
+
+test('the cinema card keeps anthropotpourri together at each column change', async ({ page }) => {
+	const cards = await loadStudioCards();
+	test.skip(!cards.some((card) => /^anthro-?potpourri$/.test(card.title)), 'No cinema card');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/studio');
+	const link = page.getByRole('link', { name: 'anthropotpourri', exact: true });
+	const heading = link.getByRole('heading');
+	await expect(heading).toHaveText('anthropotpourri');
+	await page.evaluate(() => document.fonts.ready);
+	for (const width of [320, 390, 619, 620, 959, 960, 1440]) {
+		await page.setViewportSize({ width, height: 840 });
+		const fits = await heading.evaluate((title) => {
+			const range = document.createRange();
+			range.selectNodeContents(title);
+			const text = range.getBoundingClientRect();
+			const card = title.closest('a')!.getBoundingClientRect();
+			const oneLine = range.getClientRects().length === 1;
+			return oneLine && text.left >= card.left && text.right <= card.right;
+		});
+		expect(fits, `cinema title at ${width}px`).toBe(true);
 	}
 });

@@ -148,38 +148,29 @@
 		transform-origin: 30% 80%;
 		width: 47%;
 	}
+	/* Flex rather than grid, so a short last row stays centered. */
 	ul {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: var(--space-64) clamp(var(--space-32), 5vw, var(--space-64));
+		--columns: 3;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--space-48);
 		padding-block: var(--space-24) var(--space-128);
 		list-style: none;
 	}
 	li {
-		--tilt: -1.6deg;
-	}
-	li:nth-child(3n + 2) {
-		--tilt: 1.8deg;
-	}
-	li:nth-child(3n) {
-		--tilt: -0.75deg;
-	}
-	@media (min-width: 960px) {
-		li:nth-child(3n + 2) {
-			padding-top: var(--space-32);
-		}
+		display: grid;
+		width: min(20rem, (100% - (var(--columns) - 1) * var(--space-48)) / var(--columns));
 	}
 	@media (max-width: 959px) {
 		ul {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+			--columns: 2;
 		}
 	}
 	@media (max-width: 619px) {
 		ul {
-			grid-template-columns: 1fr;
-			row-gap: var(--space-48);
+			--columns: 1;
 			padding-top: var(--space-32);
-			max-width: 26rem;
 		}
 		.scene {
 			margin-top: max(var(--space-40), 10cqw);

@@ -12,98 +12,203 @@
 	aria-labelledby={'title-' + card.id}
 	aria-describedby={'description-' + card.id}
 >
-	<div class="print">
-		<OptimizedImage
-			src={card.imageUrl}
-			alt={card.imageAlt}
-			sizes="(max-width: 619px) 86vw, (max-width: 959px) 41vw, 320px"
-		/>
-		<span aria-hidden="true">{card.logoText}</span>
-	</div>
-	<div class="caption">
-		<p class="medium">{card.subtitle}</p>
-		<h2 id={'title-' + card.id}>{card.title}</h2>
-		<p id={'description-' + card.id}>{card.description}</p>
-		<div class="invitation">
-			{card.buttonText}&nbsp;<LinkArrow
-				size="inline"
-				direction={external ? 'external' : 'forward'}
-			/>
+	<div class="card">
+		<div class="front">
+			<div class="photo">
+				<!-- Wider than the card, since a landscape photo is cropped to the portrait frame. -->
+				<OptimizedImage src={card.imageUrl} alt={card.imageAlt} sizes="480px" />
+			</div>
+			<span aria-hidden="true">{card.logoText}</span>
+			<div class="titles">
+				<h2 id={'title-' + card.id}>{card.title}</h2>
+				{#if card.subtitle}
+					<p class="medium">{card.subtitle}</p>
+				{/if}
+			</div>
+		</div>
+		<div class="back">
+			<p id={'description-' + card.id}>{card.description}</p>
+			<div class="invitation">
+				{card.buttonText}&nbsp;<LinkArrow
+					size="inline"
+					direction={external ? 'external' : 'forward'}
+				/>
+			</div>
 		</div>
 	</div>
 </a>
 
 <style>
+	/* The card lies unfolded, its back below its front, so a touch reader sees the description and
+	   opens the link in one tap. A mouse or trackpad gets the flip instead. */
 	a {
-		display: block;
-		overflow-wrap: anywhere;
+		display: grid;
+		container-type: inline-size;
+		border-radius: var(--radius-24);
 	}
-	a:hover {
-		color: inherit;
+	a:is(:hover, :focus-visible) {
 		text-decoration: none;
 	}
-	.print {
-		position: relative;
-		rotate: var(--tilt, 0deg);
-		box-shadow: var(--shadow-1);
-		background: var(--color-print);
-		padding: var(--space-8);
+	.card {
+		--edge: 2px solid var(--color-fixed-white);
+		display: grid;
+		grid-template: auto 1fr / minmax(0, 1fr);
+		box-shadow: var(--shadow-3);
+		border-radius: inherit;
+		color: var(--color-fixed-white);
+		text-align: center;
+		overflow-wrap: break-word;
 	}
-	.print :global(img) {
-		background: var(--color-bg);
-		aspect-ratio: 4/3;
+	/* Unlike `hidden`, `clip` lets a face grow past its aspect ratio to fit its text. */
+	.front,
+	.back {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		align-items: center;
+		border: var(--edge);
+		background: var(--color-card);
+		overflow: clip;
+	}
+	.front {
+		position: relative;
+		gap: min(var(--space-64), 14cqi);
+		border-radius: var(--radius-24) var(--radius-24) 0 0;
+		isolation: isolate;
+		padding: var(--space-24) min(var(--space-16), 5cqi);
+		aspect-ratio: 4/5;
+	}
+	.photo,
+	.photo :global(img),
+	.photo::after {
+		position: absolute;
+		inset: 0;
 		width: 100%;
+		height: 100%;
+	}
+	.photo {
+		z-index: -1;
+	}
+	.photo :global(img) {
 		object-fit: cover;
+	}
+	/* The scrim holds steady behind the text, then clears toward the top of the photo. */
+	.photo::after {
+		background: linear-gradient(
+			to top,
+			color-mix(in srgb, var(--color-card) 88%, transparent),
+			var(--color-card-scrim) 40% 62%,
+			color-mix(in srgb, var(--color-card) 15%, transparent)
+		);
+		content: '';
 	}
 	span {
 		display: grid;
-		position: absolute;
-		right: var(--space-20);
-		bottom: var(--space-20);
+		flex: none;
 		place-items: center;
-		border: var(--ui-control-border-width) solid var(--color-fixed-white);
+		border: var(--edge);
 		border-radius: 50%;
-		background: var(--color-monogram);
+		background: var(--color-card);
 		aspect-ratio: 1;
-		width: var(--space-48);
-		color: var(--color-fixed-white);
-		font: var(--font-size-24) var(--font-script);
+		width: min(4.5rem, 22cqi);
+		font-size: min(var(--font-size-40), 12.5cqi);
+		line-height: 1;
+		font-family: var(--font-script);
 	}
-	.caption {
-		padding: var(--space-24) var(--space-6) 0;
+	.titles {
+		width: 100%;
 	}
-	.medium {
-		font-size: var(--font-size-14);
-		letter-spacing: 0.04em;
-	}
+	/* Sized to the card, so the longest single word, "anthropotpourri", fits on one line. The margin
+	   balances the space that tracking leaves after the last letter. */
 	h2 {
-		margin-block: var(--space-4) var(--space-8);
-		font-weight: var(--font-weight-regular);
-		font-size: clamp(var(--font-size-30), 2.7vw, var(--font-size-36));
-		line-height: 1.1;
-		letter-spacing: -0.035em;
+		margin-inline-end: -0.1em;
+		font-weight: var(--font-weight-light);
+		font-size: min(var(--font-size-36), 9.75cqi);
+		line-height: 1.2;
+		letter-spacing: 0.1em;
 	}
 	p {
-		color: var(--color-text-muted);
-		font-weight: var(--font-weight-regular);
-		font-size: var(--font-size-16);
+		font-style: italic;
+		font-size: var(--font-size-18);
 		line-height: 1.5;
-	}
-	.invitation {
-		margin-top: var(--space-12);
-		color: var(--color-accent);
-		font: italic var(--font-weight-regular) var(--font-size-20)/1.25 var(--font-serif);
 		text-wrap: pretty;
 	}
-	@media (prefers-reduced-motion: no-preference) {
-		.print {
-			transition:
-				translate var(--duration-slower) var(--spring, var(--ease-standard)),
-				rotate var(--duration-slower) var(--spring, var(--ease-standard));
+	.medium {
+		margin-top: var(--space-12);
+		font-size: min(var(--font-size-24), 7.5cqi);
+		line-height: 1.3;
+		text-wrap: balance;
+	}
+	.back {
+		gap: var(--space-20);
+		border-top: 0;
+		border-radius: 0 0 var(--radius-24) var(--radius-24);
+		padding: var(--space-24) min(var(--space-24), 7cqi);
+	}
+	.invitation {
+		border: var(--ui-control-border-width) solid currentColor;
+		border-radius: var(--ui-control-radius);
+		padding: var(--space-12) var(--space-20);
+		font-weight: var(--font-weight-regular);
+		font-size: var(--font-size-16);
+		line-height: 1.3;
+		text-wrap: balance;
+	}
+	@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+		a {
+			perspective: 100rem;
 		}
-		a:is(:hover, :focus-visible) .print {
-			translate: 0 calc(-1 * var(--space-6));
-			rotate: 0deg;
+		.card {
+			grid-template-rows: 1fr;
+			transform-style: preserve-3d;
+			rotate: y 0deg;
+			aspect-ratio: 2/3;
+		}
+		.front,
+		.back {
+			grid-area: 1 / 1;
+			backface-visibility: hidden;
+			border: var(--edge);
+			border-radius: inherit;
+		}
+		.front {
+			aspect-ratio: auto;
+		}
+		.back {
+			gap: var(--space-32);
+			rotate: y 180deg;
+			opacity: 0;
+		}
+		.back p {
+			font-size: min(var(--font-size-24), 7.2cqi);
+		}
+		.invitation {
+			font-size: min(var(--font-size-20), 6.5cqi);
+		}
+		a:is(:hover, :focus-visible) .card {
+			rotate: y 180deg;
+		}
+		/* WebKit can paint the mirrored back through the front in software rendering.
+		   Switch faces when the flip's easing curve reaches 90 degrees. */
+		.front,
+		.back {
+			transition: opacity 0s calc(var(--duration-slower) * 0.14);
+		}
+		a:is(:hover, :focus-visible) .front {
+			opacity: 0;
+		}
+		a:is(:hover, :focus-visible) .back {
+			opacity: 1;
+		}
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.card {
+			transition:
+				rotate var(--duration-slower) cubic-bezier(0.35, 1.4, 0.5, 1),
+				scale var(--duration-base) var(--ease-standard);
+		}
+		a:active .card {
+			scale: 0.97;
 		}
 	}
 </style>

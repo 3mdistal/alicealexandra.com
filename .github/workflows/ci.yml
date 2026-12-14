@@ -179,7 +179,22 @@ jobs:
           EOF
 
           cat > content/studio/cards.json <<'EOF'
-          { "data": [] }
+          {
+            "data": [
+              {
+                "id": "ci-cinema",
+                "title": "anthro-potpourri",
+                "subtitle": "cinema",
+                "logoText": "a",
+                "imageUrl": "/images/studio/inkwell.webp",
+                "imageAlt": "Inkwell",
+                "description": "A selection of short films.",
+                "buttonText": "Watch the films",
+                "destinationUrl": "https://example.org/cinema",
+                "order": 1
+              }
+            ]
+          }
           EOF
 
           cat > content/studio/illustrations.json <<'EOF'

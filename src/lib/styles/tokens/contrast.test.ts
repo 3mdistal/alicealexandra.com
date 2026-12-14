@@ -62,9 +62,9 @@ const THEME_PAIRS: Partial<Record<SiteTheme, Pair[]>> = {
 	],
 	studio: [
 		['--color-text', ['--color-reading-bg']],
-		['--color-text-muted', ['--color-reading-bg']],
-		['--color-accent', ['--color-reading-bg']],
-		['--color-fixed-white', ['--color-monogram']]
+		['--color-fixed-white', ['--color-card']],
+		// A card's title over the brightest photo possible, a pure white one.
+		['--color-fixed-white', ['--color-card-scrim', '--color-fixed-white']]
 	],
 	blog: [
 		['--color-reading-text', ['--color-reading-bg']],

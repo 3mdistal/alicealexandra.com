@@ -28,6 +28,10 @@ export async function loadStudioCards(): Promise<StudioCard[]> {
 		const filePath = path.join(CONTENT_PATH, 'cards.json');
 		const content = await fs.readFile(filePath, 'utf-8');
 		const parsed: StudioCardsFile = JSON.parse(content);
+		// The original card used a hyphen as a layout hint, not part of the name.
+		for (const card of parsed.data) {
+			if (card.title === 'anthro-potpourri') card.title = 'anthropotpourri';
+		}
 		return parsed.data.sort((a, b) => a.order - b.order);
 	} catch {
 		console.warn('Could not load studio cards from local content');
