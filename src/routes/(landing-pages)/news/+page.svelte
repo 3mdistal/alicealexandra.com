@@ -6,6 +6,7 @@
 	import { spring } from '#lib/styles/spring.ts';
 	import WavyUnderline from '#lib/components/ui/wavy-underline.svelte';
 	import LinkArrow from '#lib/components/ui/link-arrow.svelte';
+	import PostalMarks from './postal-marks.svelte';
 	import type { NewsMainTab, StudioNewsCategory } from '#lib/news/updates.ts';
 	import { parseChangelogSummaries } from '#lib/news/site-changelog.ts';
 	import changelog from '../../../../CHANGELOG.md?raw';
@@ -107,6 +108,7 @@
 			<div class="scene">
 				<h1>news.</h1>
 				<svg viewBox="0 0 1000 254" aria-hidden="true">
+					<PostalMarks />
 					<path
 						fill="var(--color-reading-wave)"
 						d="M-5000 115H-200 Q-90 115 10 145C328 243 605 15 1010 115Q1160 149 1320 149H6000V260H-5000Z"

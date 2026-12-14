@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { spring } from '#lib/styles/spring.ts';
 	import { IMAGE_DOMAIN } from '#lib/utils/images.ts';
+	import FallingCards from './falling-cards.svelte';
 	import type { Snippet } from 'svelte';
 	let { children }: { children: Snippet } = $props();
 	const home = $derived(page.url.pathname === '/career');
@@ -66,6 +67,7 @@
 						fill="var(--color-reading-bg)"
 					/>
 				</svg>
+				<FallingCards compact={!home} />
 			</div>
 		</div>
 	</header>
