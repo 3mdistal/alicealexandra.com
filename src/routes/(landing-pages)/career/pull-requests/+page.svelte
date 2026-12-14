@@ -62,7 +62,7 @@
 		value={query}
 		oninput={(event) => filter(event.currentTarget.value, org)}
 	/>
-	<span class="meta" aria-live="polite">{filtered.length.toLocaleString('en-US')} merged</span>
+	<span aria-live="polite">{filtered.length.toLocaleString('en-US')} merged</span>
 </div>
 <div class="timeline">
 	{#each months as [date, group], i (date)}
@@ -103,6 +103,7 @@
 <style>
 	.search {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-12);
 		border-bottom: var(--ui-surface-border);
@@ -117,11 +118,13 @@
 		width: var(--space-20);
 	}
 	.search span {
+		margin-left: auto;
 		color: var(--color-text-muted);
 		font-size: clamp(var(--font-size-14), 2cqw, var(--font-size-18));
 	}
 	input {
-		flex: 1;
+		/* Move the count below the search field before it clips the hint. */
+		flex: 1 1 min(12rem, 75%);
 		border: none;
 		background: none;
 		min-width: 0;

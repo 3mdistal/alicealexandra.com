@@ -19,12 +19,13 @@ test('From a project to its public changes and back to writing', async ({ page }
 	await expect(page.getByText('No pull requests match this search.')).toBeVisible();
 	await page.getByRole('button', { name: 'Clear filters' }).click();
 	await expect(search).toHaveValue('');
-	const show = page.getByRole('button', { name: /Show .* more from/ }).first();
-	const rows = page.locator('main section').first().getByRole('listitem');
+	const month = page.locator('main section:has(button[aria-expanded])').first();
+	const show = month.getByRole('button', { name: /Show .* more from/ });
+	const rows = month.getByRole('listitem');
 	const shown = await rows.count();
 	await show.focus();
 	await page.keyboard.press('Enter');
-	const fewer = page.getByRole('button', { name: /Show fewer/ }).first();
+	const fewer = month.getByRole('button', { name: /Show fewer/ });
 	await expect(fewer).toBeFocused();
 	expect(await rows.count()).toBeGreaterThan(shown);
 	await page.keyboard.press('Enter');
@@ -109,6 +110,14 @@ test('Career lists and section links fit across screen sizes', async ({ page }) 
 		for (const width of [320, 390, 540, 541, 768, 1024, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
 			await expect(sections(page)).toBeVisible();
+			if (path === '/career/pull-requests') {
+				const fits = await page.getByRole('searchbox').evaluate((el: HTMLInputElement) => {
+					const context = document.createElement('canvas').getContext('2d')!;
+					context.font = getComputedStyle(el).font;
+					return context.measureText(el.placeholder).width <= el.clientWidth;
+				});
+				expect(fits, `search hint at ${width}px`).toBe(true);
+			}
 			const arrows = page.locator('main li a .link-arrow');
 			await expect(arrows.first()).toBeVisible();
 			expect(
