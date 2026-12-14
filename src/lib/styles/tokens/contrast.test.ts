@@ -50,6 +50,7 @@ const HOME_PAIRS: Pair[] = ['about', 'studio', 'career', 'blog', 'news'].map((se
 ]);
 
 const NEWS_PAIRS: Pair[] = [
+	'--color-accent',
 	'--color-text',
 	'--color-text-muted',
 	'--color-news-career',

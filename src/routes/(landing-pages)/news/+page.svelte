@@ -13,12 +13,27 @@
 
 	let { data }: PageProps = $props();
 	const sections = ['all', 'studio', 'career', 'blog', 'site'] as const;
-	const collections: Record<StudioNewsCategory, string> = {
+	const collections: Record<string, string> = {
 		hfc: 'Hymns for Calliope',
 		postcards: 'Postcards',
-		'tall-tales': 'Tall Tales'
+		'tall-tales': 'Tall Tales',
+		illustrations: 'Illustrations',
+		arcade: 'Arcade',
+		jukebox: 'Jukebox',
+		'feeling-machines': 'Feeling Machines',
+		projects: 'Other projects'
+	} satisfies Record<StudioNewsCategory, string>;
+	// An archived work is dated by when this site first recorded it, not by when it was published.
+	const notes: Record<string, string> = {
+		edited: 'Edited',
+		removed: 'Removed',
+		archived: 'In the archive'
 	};
-	const filters = ['all', ...(Object.keys(collections) as StudioNewsCategory[])] as const;
+	// Sections with a second row of filters, and the URL parameter that keeps each choice.
+	const secondary = {
+		studio: { param: 'studio', label: 'Studio collections' },
+		blog: { param: 'category', label: 'Blog categories' }
+	};
 	const dates = new Intl.DateTimeFormat('en-US', {
 		month: 'short',
 		day: 'numeric',
@@ -49,26 +64,30 @@
 			? 'about'
 			: (sections.find((s) => s === params.get('tab')) ?? 'all')
 	);
-	const collection = $derived(filters.find((c) => c === params.get('studio')) ?? 'all');
 	const showFull = $derived(params.get('site') === 'full');
-	const entries = $derived(
-		data.entries.filter(
-			(e) =>
-				tab === 'all' ||
-				(e.area === tab && (tab !== 'studio' || collection === 'all' || e.category === collection))
-		)
-	);
+	const group = $derived(tab === 'studio' || tab === 'blog' ? secondary[tab] : undefined);
+	const inSection = $derived(data.entries.filter((e) => tab === 'all' || e.area === tab));
+	// Only categories with entries get a button. Blog puts the most recently used first.
+	const names = $derived.by(() => {
+		const used = new Set<string>(inSection.map((e) => e.category));
+		return tab === 'studio' ? Object.keys(collections).filter((name) => used.has(name)) : [...used];
+	});
+	// An empty name means All, so a category can be called anything.
+	const chosen = $derived((group && names.find((name) => name === params.get(group.param))) ?? '');
+	const entries = $derived(chosen ? inSection.filter((e) => e.category === chosen) : inSection);
 
-	function select(
-		section: NewsMainTab | 'all',
-		studio: StudioNewsCategory | 'all' = 'all',
-		full = false
-	) {
+	function describe(entry: PageProps['data']['entries'][number]) {
+		const category = entry.area === 'studio' ? collections[entry.category] : entry.category;
+		// Latest mixes every section, so a post there also says it's from the blog.
+		const origin = entry.area === 'blog' && tab === 'all' ? 'Blog' : '';
+		return [origin, category, notes[entry.action]].filter(Boolean).join(' · ');
+	}
+
+	function select(section: NewsMainTab | 'all', param = '', value = '') {
 		const url = new URL(page.url.href);
-		for (const name of ['tab', 'studio', 'site']) url.searchParams.delete(name);
+		for (const name of ['tab', 'studio', 'category', 'site']) url.searchParams.delete(name);
 		if (section !== 'all') url.searchParams.set('tab', section);
-		if (section === 'studio' && studio !== 'all') url.searchParams.set('studio', studio);
-		if (section === 'site' && full) url.searchParams.set('site', 'full');
+		if (value) url.searchParams.set(param, value);
 		return goto(url, { shallow: true, replace: true, state: page.state });
 	}
 </script>
@@ -123,11 +142,11 @@
 				>
 			{/each}
 		</div>
-		{#if tab === 'studio'}
-			<div class="filters secondary" role="group" aria-label="Studio collections">
-				{#each filters as name}
-					<button aria-pressed={collection === name} onclick={() => select('studio', name)}
-						>{name === 'all' ? 'All' : collections[name]}<WavyUnderline /></button
+		{#if group && names.length}
+			<div class="filters secondary" role="group" aria-label={group.label}>
+				{#each ['', ...names] as name}
+					<button aria-pressed={chosen === name} onclick={() => select(tab, group.param, name)}
+						>{(tab === 'studio' ? collections[name] : name) || 'All'}<WavyUnderline /></button
 					>
 				{/each}
 			</div>
@@ -137,7 +156,7 @@
 			<button
 				class="toggle"
 				aria-expanded={showFull}
-				onclick={() => select('site', 'all', !showFull)}
+				onclick={() => select('site', 'site', showFull ? '' : 'full')}
 				>{showFull ? 'Hide full changelog' : 'View full changelog'}<WavyUnderline /></button
 			>
 			{#if showFull}
@@ -148,9 +167,11 @@
 						<li class="update">
 							<time datetime={item.dateIso}>{dates.format(new Date(item.dateIso))}</time>
 							<div>
-								{#each item.items as bullet}<p>{@html bullet}</p>{:else}<p>
-										{item.summary || 'Site update'}
-									</p>{/each}
+								<h2>{item.title}</h2>
+								<p>{item.summary}</p>
+								{#if item.link}
+									<a class="jump" href={item.link.href}>{item.link.label}<LinkArrow /></a>
+								{/if}
 							</div>
 						</li>
 					{:else}<li>No site updates yet.</li>
@@ -162,7 +183,6 @@
 		{:else}
 			<ul aria-label="Latest updates">
 				{#each entries as entry (entry.id)}
-					{@const category = entry.area === 'studio' ? collections[entry.category] : entry.category}
 					<li>
 						<svelte:element
 							this={entry.href ? 'a' : 'article'}
@@ -173,13 +193,7 @@
 						>
 							<div class="meta">
 								<time datetime={entry.date}>{dates.format(new Date(entry.date))}</time>
-								<span class={entry.area}
-									>{category}{entry.action === 'edited'
-										? ' · Edited'
-										: entry.action === 'removed'
-											? ' · Removed'
-											: ''}</span
-								>
+								<span class={entry.area}>{describe(entry)}</span>
 							</div>
 							<h2>{entry.title}</h2>
 							{#if entry.href}<LinkArrow
@@ -339,10 +353,21 @@
 	}
 	.update {
 		grid-template-columns: max(19cqw, var(--space-128)) 1fr;
-		align-items: start;
+		align-items: baseline;
 	}
-	.update p + p {
-		margin-top: var(--space-12);
+	.update p {
+		margin-top: var(--space-8);
+		max-width: var(--content-measure);
+		font: italic var(--font-weight-light)
+			clamp(var(--font-size-16), 2.25cqw, var(--font-size-20))/1.45 var(--font-serif);
+	}
+	.jump {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-8);
+		padding-block: var(--space-8);
+		color: var(--color-accent);
+		font-size: clamp(var(--font-size-14), 2cqw, var(--font-size-18));
 	}
 	@container (max-width:540px) {
 		h1 {
