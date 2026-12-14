@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { spring } from '#lib/styles/spring.ts';
+	import KingfisherWash from './kingfisher-wash.svelte';
 	import { prefersReducedMotion } from '#lib/accessibility/prefers-reduced-motion.ts';
 
 	let painting: HTMLPictureElement;
@@ -42,6 +43,7 @@
 		<a href="/">tempo immaterial</a>
 		<div class="scene">
 			<h1 style:color={accent}>blog.</h1>
+			<KingfisherWash />
 			{@render landscape(
 				'wide-wave',
 				300,
