@@ -1,3 +1,4 @@
+import { STUDIO_NEWS } from '#lib/news/updates.ts';
 import { loadParasail } from '#lib/server/career/archive.ts';
 import { loadPostsMeta } from '#lib/content/blog.server.ts';
 import { loadPublications } from '#lib/content/career.ts';
@@ -13,23 +14,22 @@ export async function load() {
 		loadParasail()
 	]);
 
-	const blogEntries = blogPosts
-		.map((post) => ({
-			id: `blog-${post.slug}`,
-			date: post.publicationDate,
-			area: 'blog',
-			category: 'Blog Post',
-			action: 'added',
-			title: post.title,
-			href: `/blog/${post.slug}`
-		}))
-		.sort((a, b) => b.date.localeCompare(a.date));
+	const blogEntries = blogPosts.map((post) => ({
+		id: `blog-${post.slug}`,
+		date: post.publicationDate,
+		area: 'blog' as const,
+		external: false,
+		category: 'Blog',
+		action: 'added',
+		title: post.title,
+		href: `/blog/${post.slug}`
+	}));
 
 	// Publications from Vercel work
 	const publicationEntries = publications.map((pub) => ({
 		id: `career-pub-${pub.id}`,
 		date: pub.date,
-		area: 'career',
+		area: 'career' as const,
 		category: pub.type,
 		action: 'added',
 		title: pub.name,
@@ -43,7 +43,7 @@ export async function load() {
 		.map((post) => ({
 			id: `career-builder-${post.id}`,
 			date: post.publishedAt!.slice(0, 10),
-			area: 'career',
+			area: 'career' as const,
 			category: 'Builder.io Blog',
 			action: 'added',
 			title: post.title,
@@ -54,19 +54,20 @@ export async function load() {
 	const parasailEntries = parasail.map((post) => ({
 		id: 'career-parasail-' + post.url,
 		date: post.date,
-		area: 'career',
+		area: 'career' as const,
 		category: 'Parasail Blog',
 		action: 'added',
 		title: post.title,
 		href: post.url,
 		external: true
 	}));
-	const careerEntries = [...publicationEntries, ...builderEntries, ...parasailEntries].sort(
-		(a, b) => b.date.localeCompare(a.date)
-	);
 
-	return {
-		blogEntries,
-		careerEntries
-	};
+	const entries = [
+		...STUDIO_NEWS.map((entry) => ({ ...entry, external: false })),
+		...blogEntries,
+		...publicationEntries,
+		...builderEntries,
+		...parasailEntries
+	].sort((a, b) => b.date.localeCompare(a.date));
+	return { entries };
 }
