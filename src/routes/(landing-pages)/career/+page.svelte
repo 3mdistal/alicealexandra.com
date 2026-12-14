@@ -1,8 +1,8 @@
 <script lang="ts">
 	import LinkArrow from '#lib/components/ui/link-arrow.svelte';
 	import type { PageProps } from './$types';
+	import Entry from './entry.svelte';
 	import PullList from './pull-list.svelte';
-	import { formatMonth } from './format.ts';
 	let { data }: PageProps = $props();
 </script>
 
@@ -16,26 +16,24 @@
 {#each data.projects as project}
 	<section>
 		<h2>{project.name}</h2>
-		<div class="spread">
-			<div>
-				<p>{project.story}</p>
-				{#if project.article}
-					<a href={project.article.url} target="_blank" rel="noreferrer" class="feature">
-						<span class="meta"
-							>{project.article.publisher} · {formatMonth(project.article.date)}</span
-						>
-						<h3>{project.article.title}&nbsp;<LinkArrow size="inline" direction="external" /></h3>
-					</a>
-				{/if}
-			</div>
-			<div>
-				<span class="meta">BuilderIO/agent-native</span>
-				<PullList pulls={project.pulls} />
-				<a class="jump" href="/career/pull-requests?q={project.term}"
-					>Search PRs for “{project.term}”<LinkArrow /></a
-				>
-			</div>
+		<div class="story">
+			<span>BuilderIO/<wbr /><span>agent-native</span></span>
+			<p>{project.story}</p>
 		</div>
+		{#if project.article}
+			<ul>
+				<Entry
+					href={project.article.url}
+					title={project.article.title}
+					date={project.article.date}
+					label={project.article.publisher}
+				/>
+			</ul>
+		{/if}
+		<PullList pulls={project.pulls} />
+		<a class="jump" href="/career/pull-requests?q={project.term}"
+			>Search PRs for “{project.term}”<LinkArrow /></a
+		>
 	</section>
 {/each}
 <section>
@@ -50,58 +48,56 @@
 		<h2>more writing.</h2>
 		<a href="/career/writing" class="jump">All writing<LinkArrow /></a>
 	</div>
-	{#each data.writing as post}
-		<a class="row" href={post.url} target="_blank" rel="noreferrer"
-			><div>
-				<span class="meta">{post.publisher}{post.date ? ' · ' + formatMonth(post.date) : ''}</span>
-				<h3>{post.title}</h3>
-			</div>
-			<LinkArrow direction="external" /></a
-		>
-	{/each}
+	<ul>
+		{#each data.writing as post}
+			<Entry href={post.url} title={post.title} date={post.date} label={post.publisher} />
+		{/each}
+	</ul>
 </section>
 
 <style>
-	section + section {
-		margin-top: clamp(var(--space-48), 7cqw, var(--space-80));
+	section {
+		margin-top: clamp(var(--space-48), 7.5cqw, var(--space-64));
 	}
-	.line {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		align-items: baseline;
-		gap: var(--space-8);
-		margin-bottom: var(--space-24);
+	section:first-of-type {
+		margin-top: 0;
+		border-top: var(--ui-surface-border);
+		padding-top: clamp(var(--space-24), 3.6cqw, var(--space-32));
 	}
-	.spread {
+	/* The story sits in the same two columns as the entries below it. */
+	.story {
 		display: grid;
-		grid-template-columns: 1fr 1.05fr;
-		gap: clamp(var(--space-32), 6cqw, var(--space-64));
-		margin-top: var(--space-24);
+		grid-template-columns: max(19cqw, var(--space-128)) minmax(0, 1fr);
+		align-items: baseline;
+		gap: var(--space-6) clamp(var(--space-12), 3.5cqw, var(--space-32));
+		margin-block: clamp(var(--space-12), 2cqw, var(--space-20))
+			clamp(var(--space-24), 3.6cqw, var(--space-32));
 	}
-	.feature {
-		display: block;
-		margin-top: var(--space-24);
+	span {
+		color: var(--color-text-muted);
+		font-size: clamp(var(--font-size-14), 1.8cqw, var(--font-size-16));
+		line-height: 1.4;
+	}
+	span span {
+		white-space: nowrap;
 	}
 	p {
+		max-width: 34em;
 		font-size: clamp(var(--font-size-18), 2.4cqw, var(--font-size-24));
 		line-height: 1.5;
 		text-wrap: pretty;
 	}
-	.meta {
-		display: block;
-		margin-bottom: var(--space-8);
+	section > .jump {
+		margin-left: calc(
+			max(19cqw, var(--space-128)) + clamp(var(--space-12), 3.5cqw, var(--space-32))
+		);
 	}
-	.feature .meta {
-		color: var(--color-reading-accent);
-	}
-	.spread .jump {
-		margin-top: var(--space-8);
-	}
-	@container (max-width:650px) {
-		.spread {
+	@container (max-width: 540px) {
+		.story {
 			grid-template-columns: 1fr;
-			gap: var(--space-32);
+		}
+		section > .jump {
+			margin-left: 0;
 		}
 	}
 </style>
