@@ -63,6 +63,30 @@ for (const width of [320, 390, 620, 820, 1440, 1920]) {
 	});
 }
 
+test('enlarged About text clears the floating menu and flowers', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/about');
+	await page.addStyleTag({ content: 'html { font-size: 200% }' });
+	for (const width of [320, 390, 620, 820, 960]) {
+		await page.setViewportSize({ width, height: 900 });
+		const clear = await page.evaluate(async () => {
+			await document.fonts.ready;
+			const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+			const text = document.createRange();
+			text.selectNodeContents(document.querySelector('.wordmark')!);
+			const menu = box('.site-chrome__home');
+			const wordmark = text.getBoundingClientRect().right <= menu.left;
+			text.selectNodeContents(document.querySelector('h1')!);
+			const hand = box('.hand');
+			return {
+				wordmark,
+				heading: box('h1').bottom <= hand.top || text.getBoundingClientRect().right <= hand.left
+			};
+		});
+		expect(clear, `${width}px`).toEqual({ wordmark: true, heading: true });
+	}
+});
+
 test('the hand rises and the wave gathers only when motion is welcome', async ({ page }) => {
 	const animations = () =>
 		page

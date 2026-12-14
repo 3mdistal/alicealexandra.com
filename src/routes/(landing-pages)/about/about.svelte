@@ -128,10 +128,17 @@
 	.wordmark {
 		display: inline-block;
 		margin: var(--space-24) var(--spine);
+		/* Leave room for the floating menu even when only the text is enlarged. */
+		margin-right: max(var(--spine), var(--space-64) + var(--space-8));
 		color: var(--color-accent);
 		font: var(--font-weight-light) clamp(var(--font-size-14), 2cqw, var(--font-size-20))
 			var(--font-serif);
 		letter-spacing: 0.23em;
+	}
+	@container (width < 13rem) {
+		.wordmark {
+			letter-spacing: 0.04em;
+		}
 	}
 	section {
 		/* How far the fingers reach into the wave on a phone. */
@@ -286,7 +293,7 @@
 			opacity: 0;
 		}
 	}
-	@media (min-width: 620px) {
+	@container (min-width: 620px) and (min-width: 28rem) {
 		section {
 			--art: min(46cqw, 820px);
 			min-height: var(--art);
@@ -314,6 +321,8 @@
 			max-width: calc(0.5 * var(--content-column));
 			font-size: clamp(var(--font-size-18), 2.15cqw, 0.025 * var(--content-column));
 		}
+	}
+	@media (min-width: 620px) {
 		article {
 			padding: clamp(var(--space-40), 5vw, var(--space-80)) 0
 				clamp(var(--space-64), 8vw, var(--space-128));
