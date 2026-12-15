@@ -23,6 +23,86 @@ test('mobile About keeps paragraphs separate and restores illustrated links and 
 		await expect(drawing).toHaveAttribute('alt', /illustrat|painted/i);
 });
 
+for (const width of [320, 390, 540, 541, 600, 620, 820, 1440, 1920]) {
+	test(`the About opening lines up with News at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		const masthead = async (path: string) => {
+			await page.goto(path);
+			return page.evaluate(() => {
+				const wordmark = document.querySelector('main a[href="/"]')!;
+				const { x, y, width } = wordmark.getBoundingClientRect();
+				const heading = document.querySelector('h1')!;
+				const { fontSize, fontStyle } = getComputedStyle(heading);
+				return { x, y, width, left: heading.getBoundingClientRect().x, fontSize, fontStyle };
+			});
+		};
+		const news = await masthead('/news');
+		const about = await masthead('/about');
+		for (const key of ['x', 'y', 'width', 'left'] as const)
+			expect(Math.abs(about[key] - news[key]), key).toBeLessThan(1);
+		expect(about.fontStyle).toBe(news.fontStyle);
+		expect(parseFloat(about.fontSize)).toBeCloseTo(parseFloat(news.fontSize), 1);
+
+		const layout = await page.evaluate(() => {
+			const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+			const text = document.createRange();
+			text.selectNodeContents(document.querySelector('h1')!);
+			const hand = box('.hand');
+			return {
+				clear: text.getBoundingClientRect().right <= hand.left || box('h1').bottom <= hand.top,
+				handToEdge: document.documentElement.clientWidth - hand.right,
+				essayFollowsOpening: box('article h2').top - box('.opening').bottom,
+				overflow: document.documentElement.scrollWidth - innerWidth
+			};
+		});
+		expect(layout.clear, 'the heading clears the hand').toBe(true);
+		expect(Math.abs(layout.handToEdge), 'the arm reaches the page edge').toBeLessThan(1);
+		expect(layout.essayFollowsOpening).toBeGreaterThan(0);
+		expect(layout.overflow).toBeLessThanOrEqual(0);
+	});
+}
+
+test('enlarged About text clears the floating menu and flowers', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/about');
+	const size = () => page.locator('h1').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+	for (const width of [320, 390, 600, 620, 820, 960]) {
+		await page.setViewportSize({ width, height: 900 });
+		const normal = await size();
+		const zoom = await page.addStyleTag({ content: 'html { font-size: 200% }' });
+		expect(await size(), `heading at ${width}px`).toBeGreaterThanOrEqual(normal);
+		const clear = await page.evaluate(async () => {
+			await document.fonts.ready;
+			const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+			const text = document.createRange();
+			text.selectNodeContents(document.querySelector('.wordmark')!);
+			const menu = box('.site-chrome__home');
+			const wordmark = text.getBoundingClientRect().right <= menu.left;
+			text.selectNodeContents(document.querySelector('h1')!);
+			const hand = box('.hand');
+			return {
+				wordmark,
+				heading: box('h1').bottom <= hand.top || text.getBoundingClientRect().right <= hand.left
+			};
+		});
+		expect(clear, `${width}px`).toEqual({ wordmark: true, heading: true });
+		await zoom.evaluate((style) => style.parentNode?.removeChild(style));
+	}
+});
+
+test('the hand rises and the wave gathers only when motion is welcome', async ({ page }) => {
+	const animations = () =>
+		page
+			.locator('.hand, .veins')
+			.evaluateAll((items) => items.map((item) => getComputedStyle(item).animationName));
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.goto('/about');
+	for (const name of await animations()) expect(name).not.toBe('none');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	expect(await animations()).toEqual(['none', 'none']);
+});
+
 test('paintings animate as they enter while prose stays visible', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
 	await page.goto('/about');
@@ -60,6 +140,22 @@ for (const colorScheme of ['dark', 'light'] as const) {
 		else expect(paper).toBeGreaterThan(hero);
 	});
 }
+
+test('About leaves equal space on both sides of the social drawings', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/about');
+	const drawings = page.locator('#connect #container > div');
+	await expect(drawings).toHaveCount(4);
+	for (const width of [390, 768, 1440, 1920]) {
+		await page.setViewportSize({ width, height: 900 });
+		const difference = await drawings.evaluateAll((items) => {
+			const first = items[0]!.getBoundingClientRect();
+			const last = items[3]!.getBoundingClientRect();
+			return first.left - (document.documentElement.clientWidth - last.right);
+		});
+		expect(Math.abs(difference), `social margins at ${width}px`).toBeLessThan(1);
+	}
+});
 
 test('social drawings spring in once as the reader reaches them', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'no-preference' });

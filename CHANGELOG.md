@@ -1,10 +1,58 @@
+## 14 Dec 2026
+
+### A letter from every corner
+
+News now opens with the newest stories, poems and work from around the site in one list. Choose Studio to follow a single collection.
+
+[Read the latest](/news)
+
+**Features**
+
+- Open News on a chronological feed and keep the section filters in the address bar. (#184)
+
+## 11 Dec 2026
+
+### A kingfisher, a rabbit and a handful of flowers
+
+A kingfisher flies across the blog. A rabbit peeks out of the Career page. About opens with a hand offering flowers.
+
+[Meet the cast](/)
+
+**Enhancements**
+
+- Reworked the homepage waves and illustrated the openings of About, Blog and Career. (#178, #179, #181, #182)
+
+## 10 Mar 2026
+
+### Following the current
+
+The fifth Arcade experiment sends particles through a flow field. Give it a few seconds to draw.
+
+[Watch the trails](/studio/arcade/flow)
+
+**Features**
+
+- Added the flow field experiment to the Arcade. (#142)
+
 ## 28 Feb 2026
+
+### A lighter load for the pictures
+
+The pictures on the Studio cards now come in several sizes. A phone can download a smaller copy.
+
+[Browse the cards](/studio)
 
 **Enhancements**
 
 - Migrated site images to Cloudflare R2 and integrated Vercel Image Optimization with R2 fallback. (#131)
 
 ## 25 Feb 2026
+
+### Turn the page sideways
+
+Tall Tales has a room of its own. Move sideways through a story and watch the scenery change with each section.
+
+[Read a tall tale](/studio/tall-tales)
 
 **Features**
 
@@ -18,6 +66,10 @@
 
 ## 23 Feb 2026
 
+### After dark
+
+The colors on the homepage deepen at night. Each section takes a little of its own color into the menu.
+
 **Enhancements**
 
 - Refined dark mode theme colors for better visual cohesion and increased separation across sections. (#120)
@@ -29,11 +81,21 @@
 
 ## 19 Feb 2026
 
+### How long have you got?
+
+The reading time at the top of each post now comes from the number of words in it.
+
+[Find a short read](/blog)
+
 **Enhancements**
 
 - Blog post read time is now automatically computed from word count at build time instead of hardcoded. (#119)
 
 ## 18 Feb 2026
+
+### A steadier menu
+
+Moving the pointer between the home button and the menu used to make the whole thing flicker. It stays put now.
 
 **Patches**
 
@@ -42,11 +104,19 @@
 
 ## 13 Feb 2026
 
+### The bird is back in proportion
+
+The bird on the blog had a habit of stretching to fill the screen. It gets to keep its shape now.
+
 **Patches**
 
 - Fixed blog bird background image stretching and distortion. (#115)
 
 ## 08 Feb 2026
+
+### A menu for small screens
+
+Tap the home button on a phone to see all five sections. Keyboard users get a clearer view of which link has focus.
 
 **Enhancements**
 
@@ -55,6 +125,10 @@
 
 ## 05 Feb 2026
 
+### Family resemblance
+
+The buttons on Career, Studio and News now share a shape, even when they wear different colors.
+
 **Enhancements**
 
 - Added reusable UI primitives for button/link, surface/card, and pill components, and centralized their token-driven defaults in `src/lib/styles/components.css`. (#80)
@@ -62,11 +136,21 @@
 
 ## 04 Feb 2026
 
+### Packing up the pictures
+
+Before moving the site’s images, I made a tool to match each old address to its new one.
+
 **Enhancements**
 
 - Added ImageKit → R2 migration tooling with mapping + manual rewrite script. (#70)
 
 ## 03 Feb 2026
+
+### A palette for each room
+
+About, Studio, Career, Blog and News each have their own set of colors. The homepage brings them together.
+
+[See the colors together](/)
 
 **Enhancements**
 
@@ -74,11 +158,19 @@
 
 ## 31 Jan 2026
 
+### A map of the files
+
+The guide to the site’s code now explains where the writing lives and how it becomes a set of pages.
+
 **Docs**
 
 - Updated `README.md` to reflect the current static content architecture and repo philosophy. (#71)
 
 ## 28 Jan 2026
+
+### Room to read
+
+On very wide monitors, the margins were squeezing the words right off the blog. The text has its space back.
 
 **Patches**
 
@@ -86,12 +178,24 @@
 
 ## 27 Jan 2026
 
+### Writing for Builder
+
+The Career archive now collects my posts for Builder.io.
+
+[Browse the writing archive](/career/writing)
+
 **Features**
 
 - Added `/career/builder` page with Builder.io blog post snapshots and freshness disclosure. (#65)
 - Added Builder.io scraper tool to generate `content/career/builder.json` snapshots. (#65)
 
 ## 28 Dec 2025
+
+### Titles on the postcards
+
+Each story opens with its title right on the picture. A little glow keeps the letters legible.
+
+[Pick a postcard](/studio/postcards)
 
 **Enhancements**
 
@@ -112,11 +216,19 @@
 
 ## 27 Dec 2025
 
+### From a file to a page
+
+The project guide now follows a piece of writing from its source file all the way to the live site.
+
 **Docs**
 
 - Updated `README.md` to reflect current architecture, content sources, and build/deploy workflow. (alicealexandra.com-1h0)
 
 ## 26 Dec 2025 (3)
+
+### Another excuse for a drop cap
+
+The first paragraph after a section break gets a big opening letter of its own. The blog also has a dark mode.
 
 **Enhancements**
 
@@ -153,6 +265,10 @@
 
 ## 24 Dec 2025
 
+### A little color in the code
+
+Code samples on the blog now use different colors for different parts of a program, in light and dark mode.
+
 **Features**
 
 - Added `pnpm setup:content` script for local development content management. (#49)
@@ -175,6 +291,12 @@
 - Removed content submodule in favor of gitignored content directory with setup script.
 
 ## 23 Dec 2025 (3)
+
+### Send someone a poem
+
+Every poem in Hymns for Calliope has its own address. On a phone, you can scroll across a long line and keep the line break where I put it.
+
+[Find a poem](/studio/hfc)
 
 **Enhancements**
 
@@ -200,11 +322,19 @@
 
 ## 16 Dec 2025
 
+### Repairs behind the scenes
+
+A batch of fixes got the site building again.
+
 **Patches**
 
 - Fixed a bunch of TypeScript and build errors across pages, server routes, and shared utils.
 
 ## 14 Dec 2025
+
+### A separate home for the writing
+
+The files for the poems and posts now have their own revision history, separate from the code that displays them.
 
 **Enhancements**
 
@@ -221,6 +351,10 @@
 - `content/` is now a submodule; new checkouts need to initialize/update submodules.
 
 ## 12 Dec 2025
+
+### Two kinds of news
+
+Studio keeps track of the work. Site keeps track of what happens to the place that houses it. You can link straight to either tab.
 
 **Features**
 
@@ -239,6 +373,10 @@
 - Refactored Studio news entries structure for maintainability (segments/links) and expanded content coverage.
 
 ## 11 Dec 2025
+
+### Poems in plain text
+
+The poems and blog posts moved out of Notion. They now live in plain text files that the site reads when it builds.
 
 **Features**
 
@@ -270,6 +408,12 @@
 
 ## 12 Sep 2025
 
+### The day job gets a door
+
+There’s a new way in from the homepage to the things I’ve built and written for work.
+
+[Go down the rabbit hole](/career)
+
 **Features**
 
 - New career route linked from the homepage.
@@ -297,6 +441,12 @@
 
 ## 11 Aug 2025
 
+### A handful of postcards
+
+The new gallery lets you leaf through short stories. Over in the Arcade, you can adjust the height of a jump.
+
+[Leaf through the postcards](/studio/postcards)
+
 **Enhancements**
 
 - New interactive postcard gallery with some fun animations and even better stories.
@@ -319,6 +469,10 @@
 
 ## 20 Jan 2025
 
+### The first bit of news
+
+This page came into being. The illustrations got a new gallery, and the little squirrel among the social links got a new face.
+
 **Minor**
 
 - Tailwind stripped out. Fuck it—we're making a design system. Eventually. But this was the first step towards that.
@@ -336,6 +490,10 @@
 - Notion fetches for blogs were failing with ISR revalidation. Patched for now, but will refactor to webhook-based revalidation.
 
 ## 27 Feb 2024
+
+### A detour around a missing page
+
+Refreshing the homepage and then opening a blog post sometimes led to a dead end. That route works again.
 
 **Refactors**
 
@@ -361,6 +519,12 @@
 - Use SvelteKit 2 image optimization.
 
 ## 21 Nov 2023
+
+### The Studio opens
+
+Poems, paintings and a little corner for experiments with canvas all moved into the Studio.
+
+[Visit the Studio](/studio)
 
 **Honestly, this release is just a lot of random shit I've been working on.**
 

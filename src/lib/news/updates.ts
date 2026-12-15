@@ -1,8 +1,16 @@
 export type NewsMainTab = 'about' | 'studio' | 'career' | 'blog' | 'site';
 
-export type StudioNewsCategory = 'hfc' | 'postcards' | 'tall-tales';
+export type StudioNewsCategory =
+	| 'hfc'
+	| 'postcards'
+	| 'tall-tales'
+	| 'illustrations'
+	| 'arcade'
+	| 'jukebox'
+	| 'feeling-machines'
+	| 'projects';
 
-export type StudioNewsAction = 'added' | 'edited' | 'removed';
+export type StudioNewsAction = 'added' | 'edited' | 'removed' | 'archived';
 
 export interface NewsEntry {
 	id: string;
