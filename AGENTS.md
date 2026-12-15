@@ -68,6 +68,14 @@ When making changes that span both `alicealexandra.com` and `teenylilcontent`:
 
 This is a SvelteKit app (Svelte 5) built with Vite.
 
+### Motion and animation
+
+Start with `src/lib/styles/motion.ts`. Its native animation recipes drive the homepage waves and illustrated social links. Use `element.animate(...illustrationEntrance(index))` for a group of drawings. Use `springLift` for hover and keyboard focus. Reserve the wave recipes for surfaces that expand into a page. The sampled spring lives in `src/lib/styles/spring.ts`. Use `src/lib/styles/tokens/motion.css` for quieter controls and fades.
+
+- Give the action a moment of anticipation. Let neighboring objects stretch and recoil in sequence. A shared easing curve alone won't recreate that rhythm.
+- Keep the resting layout visible without scripts. Check `prefersReducedMotion` before starting Web Animations, since CSS duration overrides only affect CSS motion. Keep prose readable throughout.
+- For changes to the rhythm, compare rendered frames against the current site at the same viewport. Check the dip, release, successive peaks and settled state in both directions. Run `pnpm exec playwright test tests/e2e/home-layout.spec.ts tests/e2e/about.spec.ts` for the timing and accessibility checks.
+
 ### Routing and page composition
 
 - `src/routes/` contains the actual routes.
