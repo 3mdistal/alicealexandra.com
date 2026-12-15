@@ -1,4 +1,5 @@
-import { STUDIO_NEWS } from '#lib/news/updates.ts';
+import { studioHistory } from '#lib/news/studio-history.ts';
+import { loadIllustrations } from '#lib/content/studio.ts';
 import { loadParasail } from '#lib/server/career/archive.ts';
 import { loadPostsMeta } from '#lib/content/blog.server.ts';
 import { loadPublications } from '#lib/content/career.ts';
@@ -7,11 +8,12 @@ import { loadBuilderSnapshot } from '#lib/content/builder.ts';
 export const prerender = true;
 
 export async function load() {
-	const [blogPosts, publications, builderSnapshot, parasail] = await Promise.all([
+	const [blogPosts, publications, builderSnapshot, parasail, paintings] = await Promise.all([
 		loadPostsMeta(),
 		loadPublications(),
 		loadBuilderSnapshot(),
-		loadParasail()
+		loadParasail(),
+		loadIllustrations()
 	]);
 
 	const blogEntries = blogPosts.map((post) => ({
@@ -19,7 +21,7 @@ export async function load() {
 		date: post.publicationDate,
 		area: 'blog' as const,
 		external: false,
-		category: 'Blog',
+		category: post.category.trim() || 'Uncategorized',
 		action: 'added',
 		title: post.title,
 		href: `/blog/${post.slug}`
@@ -63,7 +65,10 @@ export async function load() {
 	}));
 
 	const entries = [
-		...STUDIO_NEWS.map((entry) => ({ ...entry, external: false })),
+		...studioHistory(paintings).map((entry) => ({
+			...entry,
+			external: entry.href.startsWith('https://')
+		})),
 		...blogEntries,
 		...publicationEntries,
 		...builderEntries,
