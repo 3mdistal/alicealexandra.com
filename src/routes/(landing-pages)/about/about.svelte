@@ -241,8 +241,8 @@
 	}
 	footer {
 		background: var(--color-bg);
-		padding: clamp(var(--space-48), 7vw, var(--space-96)) var(--edge)
-			clamp(var(--space-48), 7vw, var(--space-96)) var(--spine);
+		/* Equal sides keep the icon grid centred while the heading stays on the essay's left edge. */
+		padding: clamp(var(--space-48), 7vw, var(--space-96)) var(--spine);
 	}
 	footer p {
 		margin: 1.4em 0;

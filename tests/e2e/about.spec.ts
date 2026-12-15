@@ -141,6 +141,22 @@ for (const colorScheme of ['dark', 'light'] as const) {
 	});
 }
 
+test('About leaves equal space on both sides of the social drawings', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/about');
+	const drawings = page.locator('#connect #container > div');
+	await expect(drawings).toHaveCount(4);
+	for (const width of [390, 768, 1440, 1920]) {
+		await page.setViewportSize({ width, height: 900 });
+		const difference = await drawings.evaluateAll((items) => {
+			const first = items[0]!.getBoundingClientRect();
+			const last = items[3]!.getBoundingClientRect();
+			return first.left - (document.documentElement.clientWidth - last.right);
+		});
+		expect(Math.abs(difference), `social margins at ${width}px`).toBeLessThan(1);
+	}
+});
+
 test('social drawings spring in once as the reader reaches them', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
 	await page.goto('/about');
