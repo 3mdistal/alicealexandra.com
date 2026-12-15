@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { fade, scale } from 'svelte/transition';
 	import type { Illustration } from '#lib/content/studio.ts';
 	import { prefersReducedMotion } from '#lib/accessibility/prefers-reduced-motion.ts';
@@ -17,6 +19,15 @@
 	let modalOpen = false;
 	let highResImageLoaded = false;
 
+	onMount(() => {
+		const id = new URL(location.href).searchParams.get('painting');
+		const painting = paintings.find((item) => item.id === id);
+		if (painting) openModal(painting);
+		return () => {
+			if (modalOpen) document.body.style.overflow = '';
+		};
+	});
+
 	function openModal(painting: Illustration) {
 		selectedPainting = painting;
 		modalOpen = true;
@@ -34,17 +45,25 @@
 		}
 	}
 
+	function showPainting(dialog: HTMLDialogElement) {
+		const trigger = document.getElementById(`painting-${selectedPainting?.id}`);
+		dialog.showModal();
+		dialog.querySelector<HTMLButtonElement>('.close-button')?.focus({ preventScroll: true });
+		dialog.addEventListener('outroend', () => {
+			dialog.close();
+			trigger?.focus();
+		});
+	}
+
 	function closeModal() {
 		modalOpen = false;
 		selectedPainting = null;
 		document.body.style.overflow = '';
-	}
-
-	function handleWindowKeydown(event: KeyboardEvent) {
-		if (!modalOpen) return;
-		if (event.key !== 'Escape') return;
-		event.preventDefault();
-		closeModal();
+		const url = new URL(location.href);
+		if (url.searchParams.has('painting')) {
+			url.searchParams.delete('painting');
+			void goto(url, { shallow: true, replace: true });
+		}
 	}
 
 	function handleImageLoad(event: Event) {
@@ -96,8 +115,6 @@
 	<meta name="twitter:image:alt" content="The illustrations page of alicealexandra.com." />
 </svelte:head>
 
-<svelte:window on:keydown={handleWindowKeydown} />
-
 <div class="background">
 	<div class="art-grid">
 		{#each paintings as painting, i}
@@ -105,6 +122,7 @@
 			{@const name = painting.name}
 			{@const date = painting.date}
 			<button
+				id="painting-{painting.id}"
 				type="button"
 				class="grid-item"
 				on:click={() => openModal(painting)}
@@ -138,16 +156,21 @@
 		{@const selectedName = selectedPainting.name}
 		{@const selectedDate = selectedPainting.date}
 		{@const selectedDescription = selectedPainting.description}
-		<div class="modal-overlay" transition:fade={{ duration: transitionDuration(300) }}>
-			<button type="button" class="modal-backdrop" on:click={closeModal} aria-label="Close modal"
+		<dialog
+			use:showPainting
+			class="modal-overlay"
+			aria-label={selectedName}
+			on:cancel|preventDefault={closeModal}
+			transition:fade={{ duration: transitionDuration(300) }}
+		>
+			<button
+				type="button"
+				class="modal-backdrop"
+				tabindex="-1"
+				on:click={closeModal}
+				aria-label="Close modal"
 			></button>
-			<div
-				class="modal-content"
-				role="dialog"
-				aria-modal="true"
-				aria-label={selectedName}
-				transition:scale={{ duration: transitionDuration(300) }}
-			>
+			<div class="modal-content" transition:scale={{ duration: transitionDuration(300) }}>
 				<img
 					src={selectedImageUrl + (highResImageLoaded ? highQualityParams : lowQualityParams)}
 					alt={selectedName}
@@ -159,9 +182,17 @@
 					<p class="date"><em>{selectedDate}</em></p>
 					<p class="description">{selectedDescription}</p>
 				</div>
-				<button class="close-button" on:click={closeModal}>×</button>
+				<button
+					class="close-button"
+					aria-label="Close painting"
+					on:keydown={(event) => {
+						// Close is the only interactive control in the dialog.
+						if (event.key === 'Tab') event.preventDefault();
+					}}
+					on:click={closeModal}>×</button
+				>
 			</div>
-		</div>
+		</dialog>
 	{/if}
 </div>
 
@@ -202,6 +233,10 @@
 		padding: 0;
 		width: 100%;
 		text-align: left;
+	}
+
+	.grid-item:focus-visible .image-overlay {
+		transform: translateY(0);
 	}
 
 	.grid-item:focus-visible .image-wrapper {
@@ -313,9 +348,19 @@
 		justify-content: center;
 		align-items: center;
 		z-index: 1000;
+		margin: 0;
+		border: 0;
 		background-color: color-mix(in srgb, var(--color-fixed-black) 95%, transparent);
 		padding: var(--space-32);
+		width: 100%;
+		max-width: none;
+		height: 100%;
+		max-height: none;
 		overflow-y: auto;
+	}
+
+	.modal-overlay::backdrop {
+		background: transparent;
 	}
 
 	.modal-backdrop {

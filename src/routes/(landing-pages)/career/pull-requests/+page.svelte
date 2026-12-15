@@ -40,7 +40,7 @@
 		content="Browse my merged public pull requests for Agent Native and other projects at Builder.io and Vercel."
 	/>
 </svelte:head>
-<div class="filters" role="group" aria-label="Filter by organization">
+<div class="tabs" role="group" aria-label="Filter by organization">
 	{#each ['All', 'BuilderIO', 'vercel'] as value}
 		<button
 			type="button"
@@ -62,145 +62,97 @@
 		value={query}
 		oninput={(event) => filter(event.currentTarget.value, org)}
 	/>
-	<span class="meta" aria-live="polite">{filtered.length.toLocaleString('en-US')} merged</span>
+	<span aria-live="polite">{filtered.length.toLocaleString('en-US')} merged</span>
 </div>
 <div class="timeline">
 	{#each months as [date, group], i (date)}
 		{#if group}
 			{@const limit = i === 0 ? 4 : 1}
 			{@const open = expanded.includes(date)}
+			{@const name = formatMonth(date + '-01')}
 			<section>
-				<h2>{formatMonth(date + '-01')}</h2>
-				<div>
-					<PullList pulls={group.slice(0, limit)} archive />
+				<div class="line">
+					<h2>{name}</h2>
 					{#if group.length > limit}
 						<button
-							class="toggle"
 							type="button"
 							aria-expanded={open}
+							aria-label="{open ? 'Show fewer' : `Show ${group.length - limit} more`} from {name}"
 							onclick={() =>
 								(expanded = open
 									? expanded.filter((value) => value !== date)
 									: [...expanded, date])}
+							>{open ? 'Show fewer' : `Show ${group.length - limit} more`}<WavyUnderline /></button
 						>
-							{open ? 'Show fewer' : `Show ${group.length - limit} more`} from {formatMonth(
-								date + '-01'
-							)}
-						</button>
-						{#if open}<PullList pulls={group.slice(limit)} archive />{/if}
 					{/if}
 				</div>
+				<PullList pulls={open ? group : group.slice(0, limit)} archive />
 			</section>
 		{/if}
 	{:else}
 		<p>No pull requests match this search.</p>
 		<button
-			class="clear"
+			type="button"
 			onclick={() => {
 				filter('', 'All');
-			}}>Clear filters</button
+			}}>Clear filters<WavyUnderline /></button
 		>
 	{/each}
 </div>
 
 <style>
-	.filters,
 	.search {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-24);
-	}
-	button,
-	input {
-		border: none;
-		background: none;
-		color: inherit;
-		font: inherit;
-	}
-	button {
-		cursor: pointer;
-		color: var(--color-text-muted);
-	}
-	.filters button {
-		position: relative;
-		padding-block: var(--space-8);
-	}
-	.filters button:is(:hover, :focus-visible, [aria-pressed='true']) {
-		color: var(--color-reading-accent);
-	}
-	.toggle:is(:hover, :focus-visible),
-	.clear {
-		color: var(--color-reading-accent);
-		text-decoration: underline;
-		text-underline-offset: 0.2em;
-	}
-	.search {
 		gap: var(--space-12);
-		margin-block: var(--space-16) var(--space-40);
 		border-bottom: var(--ui-surface-border);
 		padding-bottom: var(--space-8);
 	}
 	.search svg {
+		flex: none;
 		fill: none;
 		stroke: currentColor;
+		stroke-linecap: round;
 		stroke-width: 1.5;
 		width: var(--space-20);
 	}
+	.search span {
+		margin-left: auto;
+		color: var(--color-text-muted);
+		font-size: clamp(var(--font-size-14), 2cqw, var(--font-size-18));
+	}
 	input {
-		flex: 1;
+		/* Move the count below the search field before it clips the hint. */
+		flex: 1 1 min(12rem, 75%);
+		border: none;
+		background: none;
 		min-width: 0;
-		font-size: var(--font-size-18);
+		color: inherit;
+		font: inherit;
+		font-size: clamp(var(--font-size-16), 2cqw, var(--font-size-18));
 	}
 	input::placeholder {
+		opacity: 1;
 		color: var(--color-text-muted);
 	}
 	.timeline {
+		padding-top: clamp(var(--space-24), 3.6cqw, var(--space-32));
 		min-height: 100vh;
 		overflow-anchor: none;
 	}
-	section {
-		display: grid;
-		grid-template-columns: 21% 1fr;
-		gap: var(--space-32);
-	}
-	section > div {
+	.timeline button {
 		position: relative;
-		border-left: var(--ui-surface-border);
-		padding: 0 0 var(--space-40) clamp(var(--space-16), 4cqw, var(--space-40));
-		min-width: 0;
+		cursor: pointer;
+		border: none;
+		background: none;
+		color: var(--color-reading-accent);
+		font-size: clamp(var(--font-size-14), 2cqw, var(--font-size-18));
 	}
-	section > div::before {
-		position: absolute;
-		top: var(--space-16);
-		left: calc(-1 * var(--space-4));
-		border-radius: 50%;
-		background: var(--color-reading-accent);
-		width: var(--space-8);
-		height: var(--space-8);
-		content: '';
+	section + section {
+		margin-top: clamp(var(--space-32), 5cqw, var(--space-48));
 	}
 	h2 {
 		font-size: clamp(var(--font-size-24), 4cqw, var(--font-size-36));
-	}
-	.toggle {
-		padding-block: var(--space-12);
-		color: var(--color-reading-accent);
-	}
-	@container (max-width:580px) {
-		section {
-			display: block;
-		}
-		h2 {
-			margin-bottom: var(--space-16);
-		}
-		section > div {
-			margin-left: var(--space-4);
-		}
-		input {
-			font-size: var(--font-size-16);
-		}
-		.search {
-			gap: var(--space-6);
-		}
 	}
 </style>
