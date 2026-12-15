@@ -19,23 +19,16 @@
 <main class="career-page" style:--spring={spring}>
 	<header>
 		<div class="column">
-			<div class="top">
-				<a class="wordmark" href="/">tempo immaterial</a>
-				<nav aria-label="Career">
-					{#each links as [title, path], i}
-						<a href={path} aria-current={(home ? 0 : code ? 2 : 1) === i ? 'page' : undefined}
-							>{title}<WavyUnderline /></a
-						>
-					{/each}
-				</nav>
-			</div>
-			<div class="scene" class:compact={!home}>
-				{#if home}
-					<h1>down the<br />rabbit hole.</h1>
-					<p>Things I’ve built and written about.</p>
-				{:else}
-					<h1>{code ? 'pull requests.' : 'writing.'}</h1>
-				{/if}
+			<a href="/">tempo immaterial</a>
+			<div class="scene" class:home>
+				<div class="words">
+					{#if home}
+						<h1>down the<br />rabbit hole.</h1>
+						<p>Things I’ve built and written about.</p>
+					{:else}
+						<h1>{code ? 'pull requests.' : 'writing.'}</h1>
+					{/if}
+				</div>
 				<div class="art">
 					<div class="rabbit">
 						<img
@@ -57,14 +50,14 @@
 						</svg>
 					</div>
 				</div>
-				<svg class="wave" viewBox="0 0 1000 100" aria-hidden="true">
+				<svg class="wave" viewBox="0 0 1000 254" aria-hidden="true">
 					<path
-						d="M-5000 20 H-320 Q-130 0 0 32 C290 115 514 -52 778 34 S1100 3 1280 20 H6000 V120H-5000Z"
 						fill="var(--color-reading-wave)"
+						d="M-5000 118H-210 Q-95 118 8 146C322 240 598 20 1008 112Q1150 144 1310 144H6000V900H-5000Z"
 					/>
 					<path
-						d="M-5000 46 H-320 Q-130 10 0 49 C290 137 490 -16 753 50 S1110 23 1280 46 H6000 V120H-5000Z"
 						fill="var(--color-reading-bg)"
+						d="M-5000 118H-210 Q-95 118 8 146C322 263 598 34 1008 146Q1150 186 1310 186H6000V900H-5000Z"
 					/>
 				</svg>
 				<FallingCards compact={!home} />
@@ -72,6 +65,13 @@
 		</div>
 	</header>
 	<div class="body">
+		<nav class="tabs" aria-label="Career">
+			{#each links as [title, path], i}
+				<a href={path} aria-current={(home ? 0 : code ? 2 : 1) === i ? 'page' : undefined}
+					>{title}<WavyUnderline /></a
+				>
+			{/each}
+		</nav>
 		{@render children()}
 		<footer>
 			{#each links as [title, path]}
@@ -94,54 +94,61 @@
 	}
 
 	/* Shared defaults for the child routes. Each rule stays inside this layout. */
-	h1,
-	main :global(:where(h2, h3)) {
+	:where(main) :global(h2) {
+		font-style: italic;
 		font-weight: var(--font-weight-light);
+		font-size: clamp(var(--font-size-30), 5.2cqw, var(--font-size-48));
 		line-height: 1.14;
 		letter-spacing: -0.035em;
 		text-wrap: pretty;
 	}
-	:where(main) :global(h2) {
-		font-style: italic;
-		font-size: clamp(var(--font-size-30), 5.2cqw, var(--font-size-48));
+	/* The section links and any filters below them match the rows on Blog and News. */
+	main :global(.tabs) {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-4) clamp(var(--space-16), 4.65cqw, var(--space-40));
+		padding-block: var(--space-12) var(--space-16);
+		font-size: clamp(var(--font-size-14), 2.25cqw, var(--font-size-20));
 	}
-	main :global(h3) {
-		font-size: clamp(var(--font-size-24), 3.6cqw, var(--font-size-36));
+	main :global(.tabs + .tabs) {
+		padding-top: 0;
+		font-size: clamp(var(--font-size-14), 2cqw, var(--font-size-18));
 	}
-	main :global(.meta) {
+	main :global(.tabs > *) {
+		display: inline-flex;
+		position: relative;
+		align-items: center;
+		cursor: pointer;
+		border: none;
+		background: none;
+		min-height: var(--a11y-hit-target);
 		color: var(--color-text-muted);
-		font-size: clamp(var(--font-size-14), 1.85cqw, var(--font-size-18));
+		white-space: nowrap;
+	}
+	main :global(.tabs > :is(:hover, :focus-visible, [aria-current], [aria-pressed='true'])) {
+		color: var(--color-text);
+		text-decoration: none;
+	}
+	/* A section title with its link or button at the far end of the line. */
+	main :global(.line) {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: var(--space-4) var(--space-16);
+		margin-bottom: clamp(var(--space-16), 2.6cqw, var(--space-24));
 	}
 	main :global(.jump) {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-8);
+		min-height: var(--a11y-hit-target);
 		color: var(--color-reading-accent);
-		font-size: clamp(var(--font-size-14), 1.85cqw, var(--font-size-18));
-	}
-	main :global(nav a) {
-		position: relative;
-		padding-block: var(--space-8);
-		white-space: nowrap;
-	}
-	main :global(nav a:is(:hover, :focus-visible, [aria-current])) {
-		color: var(--color-accent);
-		text-decoration: none;
-	}
-	main :global(:where(.row)) {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		align-items: center;
-		gap: var(--space-16);
-		border-top: var(--ui-surface-border);
-		padding-block: var(--space-20);
-		overflow-wrap: anywhere;
-	}
-	main :global(.row > .link-arrow) {
-		color: var(--color-reading-accent);
+		font-size: clamp(var(--font-size-14), 2cqw, var(--font-size-18));
 	}
 
 	header {
+		margin-bottom: calc(-1 * var(--landing-wave-overlap));
 		background: var(--color-bg);
 		overflow: clip;
 	}
@@ -150,60 +157,64 @@
 		margin: auto;
 		max-width: calc(var(--content-column) / 0.86);
 	}
-	.top,
-	nav,
-	footer {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: var(--space-24);
-	}
-	.top {
-		margin-inline: 7%;
-		padding-right: max(0px, calc(var(--space-128) - (50vw - 43cqw)));
-		min-height: var(--space-80);
-	}
-	.wordmark {
+	header a {
+		display: inline-block;
+		margin: var(--space-24) 7%;
 		font: var(--font-weight-light) clamp(var(--font-size-14), 2cqw, var(--font-size-20))
 			var(--font-serif);
-		letter-spacing: 0.2em;
+		letter-spacing: 0.23em;
 	}
-	nav {
-		font-size: clamp(var(--font-size-14), 1.8cqw, var(--font-size-18));
-	}
+	/* The words set the height, so the wave always passes below them. */
 	.scene {
+		display: grid;
 		position: relative;
+		margin-top: max(var(--space-12), 8cqw - var(--space-64));
 		isolation: isolate;
-		padding: 4% 7% 11%;
+	}
+	.words,
+	.wave {
+		grid-area: 1 / 1;
+	}
+	.words {
+		padding: 0 7% 11% 6.6%;
+	}
+	.home .words {
+		padding-bottom: 13.5%;
 	}
 	h1 {
 		font-style: italic;
-		font-size: clamp(var(--font-size-30), 7.6cqw, var(--font-size-72));
-		line-height: 1.04;
-		letter-spacing: -0.043em;
+		font-weight: var(--font-weight-light);
+		font-size: max(var(--font-size-32), 8.6cqw);
+		line-height: 1.06;
+		letter-spacing: -0.042em;
 	}
 	p {
-		margin-top: var(--space-16);
-		max-width: 55%;
+		margin: var(--space-16) 0 0 0.5%;
+		max-width: 42%;
 		color: var(--color-text-muted);
 		font-size: clamp(var(--font-size-16), 2.15cqw, var(--font-size-24));
 		text-wrap: balance;
 	}
 	.wave {
-		position: absolute;
-		bottom: calc(-1 * var(--landing-wave-overlap));
-		left: 0;
+		align-self: end;
+		z-index: -1;
 		width: 100%;
 		overflow: visible;
 	}
+	/* The hat sits behind the crest of the wave, measured up from the same edge. */
 	.art {
 		position: absolute;
-		right: 12%;
-		bottom: -2cqw;
+		right: 18%;
+		bottom: 10.4cqw;
 		transform: rotate(7deg);
 		transform-origin: center bottom;
 		z-index: -1;
-		width: 25%;
+		width: 15.5%;
+	}
+	.home .art {
+		right: 12%;
+		bottom: 8.6cqw;
+		width: 23%;
 	}
 	.stars {
 		position: absolute;
@@ -216,69 +227,46 @@
 		max-width: none;
 		color: var(--color-accent-strong);
 	}
-	.compact {
-		padding-block: 4% 10%;
-	}
-	.compact h1 {
-		font-size: clamp(var(--font-size-30), 6.4cqw, var(--font-size-72));
-	}
-	.compact .art {
-		right: 14%;
-		bottom: -1cqw;
-		width: 16%;
-	}
 	.body {
 		container-type: inline-size;
 		margin: auto;
-		padding-block: clamp(var(--space-24), 3vw, var(--space-48)) var(--space-80);
+		padding-bottom: var(--space-80);
 		width: 86%;
 		max-width: var(--content-column);
 	}
 	footer {
+		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-16);
-		margin-top: var(--space-64);
+		justify-content: space-between;
+		gap: var(--space-4) var(--space-24);
+		margin-top: clamp(var(--space-64), 8cqw, var(--space-80));
 		border-top: var(--ui-surface-border);
-		padding-block: var(--space-24);
-		color: var(--color-reading-accent);
+		padding-block: var(--space-16);
 	}
-	@container (max-width:700px) {
-		.top {
-			flex-direction: column;
-			align-items: flex-start;
-			gap: var(--space-8);
-			padding-top: var(--space-20);
-			padding-right: 0;
-		}
-		nav {
-			gap: clamp(var(--space-8), 4cqw, var(--space-20));
-		}
-		.scene,
-		.compact {
-			padding-block: 7% 13%;
+	@container (max-width: 540px) {
+		.scene {
+			margin-top: var(--space-24);
 		}
 		h1 {
-			font-size: clamp(var(--font-size-30), 9.4cqw, var(--font-size-72));
+			font-size: min(var(--landing-title-size), var(--font-size-48));
+		}
+		p {
+			margin-top: var(--space-8);
+			max-width: 50%;
+			font-size: clamp(var(--font-size-14), 3.7cqw, var(--font-size-18));
 		}
 		.art {
-			right: 10%;
-			width: 30%;
+			bottom: 10cqw;
+			width: 16.5%;
+		}
+		.home .art {
+			right: 9%;
+			bottom: 6.6cqw;
+			width: 33%;
 		}
 		.stars {
 			left: -16%;
 			width: 132%;
-		}
-		p {
-			margin-top: var(--space-8);
-			max-width: 52%;
-			font-size: clamp(var(--font-size-14), 3.7cqw, var(--font-size-18));
-		}
-		.compact h1 {
-			font-size: clamp(var(--font-size-30), 9.1cqw, var(--font-size-72));
-		}
-		.compact .art {
-			right: 10%;
-			width: 20%;
 		}
 	}
 	@media (prefers-reduced-motion: no-preference) {
