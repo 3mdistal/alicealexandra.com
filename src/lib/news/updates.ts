@@ -34,15 +34,6 @@ export const STUDIO_NEWS: NewsEntry[] = (
 			href: '/studio/tall-tales/the-goat-hunters'
 		},
 		{
-			id: 'studio-postcards-2025-12-01-procedure-for-the-extraction-of-a-pulmonary-haunting',
-			date: '2025-12-01',
-			area: 'studio',
-			category: 'postcards',
-			action: 'added',
-			title: 'Procedure for the Extraction of a Pulmonary Haunting',
-			href: '/studio/postcards/procedure-for-the-extraction-of-a-pulmonary-haunting'
-		},
-		{
 			id: 'studio-postcards-2024-07-23-the-lightswitch',
 			date: '2024-07-23',
 			area: 'studio',
