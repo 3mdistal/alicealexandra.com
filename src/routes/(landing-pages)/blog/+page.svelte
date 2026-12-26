@@ -1,19 +1,9 @@
 <script lang="ts">
-	import type { Snapshot } from '@sveltejs/kit';
 	import type { BlogPostMeta } from '#lib/content/blog.ts';
 	import Blog from './blog.svelte';
 	import BlogHero from './blog-hero.svelte';
 
 	let { data }: { data: { posts: BlogPostMeta[] } } = $props();
-	let category = $state<string | null>(null);
-
-	// Return from an article to the same filtered list.
-	export const snapshot: Snapshot<string | null> = {
-		capture: () => category,
-		restore: (value) => {
-			category = value;
-		}
-	};
 </script>
 
 <svelte:head>
@@ -55,7 +45,7 @@
 
 <main>
 	<BlogHero />
-	<Blog posts={data.posts} bind:category />
+	<Blog posts={data.posts} />
 </main>
 
 <style>

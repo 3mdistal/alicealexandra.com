@@ -7,7 +7,6 @@ export type StudioNewsCategory =
 	| 'illustrations'
 	| 'arcade'
 	| 'jukebox'
-	| 'feeling-machines'
 	| 'projects';
 
 export type StudioNewsAction = 'added' | 'edited' | 'removed' | 'archived';

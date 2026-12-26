@@ -4,27 +4,38 @@
 	import { onMount } from 'svelte';
 	import type { BlogPostMeta } from '#lib/content/blog.ts';
 	import { spring } from '#lib/styles/spring.ts';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 
-	let { posts, category = $bindable() }: { posts: BlogPostMeta[]; category: string | null } =
-		$props();
+	let { posts }: { posts: BlogPostMeta[] } = $props();
 	const categories = $derived([...new Set(posts.map((post) => post.category).filter(Boolean))]);
-	const visiblePosts = $derived(
-		category && categories.includes(category)
-			? posts.filter((post) => post.category === category)
-			: posts
-	);
-	let ready = $state(false);
 
+	// Prerender all posts, then apply the category from the incoming link.
+	let ready = $state(false);
 	onMount(() => {
 		ready = true;
 	});
+	const requested = $derived(
+		ready ? (page.shallow?.url ?? page.url).searchParams.get('category') : null
+	);
+	const category = $derived(categories.find((item) => item === requested) ?? null);
+	const visiblePosts = $derived(
+		category ? posts.filter((post) => post.category === category) : posts
+	);
+
+	function selectCategory(item: string | null) {
+		const url = new URL(page.url.href);
+		if (item) url.searchParams.set('category', item);
+		else url.searchParams.delete('category');
+		return goto(url, { shallow: true, replace: true, state: page.state });
+	}
 </script>
 
 <div class="index" style:--spring={spring}>
 	{#if categories.length}
 		<div class="filters" role="group" aria-label="Filter posts by category" class:ready>
 			{#each [null, ...categories] as item (item)}
-				<button type="button" aria-pressed={category === item} onclick={() => (category = item)}>
+				<button type="button" aria-pressed={category === item} onclick={() => selectCategory(item)}>
 					{item ?? 'All'}
 					<WavyUnderline />
 				</button>

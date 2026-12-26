@@ -94,3 +94,23 @@ test('an article has its paper background before hydration', async ({ browser })
 		await page.close();
 	}
 });
+
+test('a blog category link survives reading a post and returning', async ({ page }) => {
+	await page.goto('/blog?category=missing&from=archive');
+	const filters = page.getByRole('group', { name: 'Filter posts by category' });
+	const all = filters.getByRole('button', { name: 'All', exact: true });
+	await expect(all).toHaveAttribute('aria-pressed', 'true');
+	const category = filters.getByRole('button').nth(1);
+	const label = (await category.innerText()).trim();
+	await category.press('Enter');
+	await expect(category).toHaveAttribute('aria-pressed', 'true');
+	expect(new URL(page.url()).searchParams.get('category')).toBe(label);
+	await page.reload();
+	await expect(category).toHaveAttribute('aria-pressed', 'true');
+	await page.getByRole('list', { name: 'Blog posts' }).getByRole('link').first().click();
+	await expect(page).toHaveURL(/\/blog\//);
+	await page.goBack();
+	await expect(category).toHaveAttribute('aria-pressed', 'true');
+	await all.click();
+	await expect(page).toHaveURL(/\/blog\?from=archive$/);
+});

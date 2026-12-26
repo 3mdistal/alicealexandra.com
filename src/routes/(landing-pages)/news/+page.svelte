@@ -21,7 +21,6 @@
 		illustrations: 'Illustrations',
 		arcade: 'Arcade',
 		jukebox: 'Jukebox',
-		'feeling-machines': 'Feeling Machines',
 		projects: 'Other projects'
 	} satisfies Record<StudioNewsCategory, string>;
 	// An archived work is dated by when this site first recorded it, not by when it was published.
