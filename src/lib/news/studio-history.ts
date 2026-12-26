@@ -54,27 +54,6 @@ const milestones: Omit<NewsEntry, 'area' | 'id'>[] = [
 		action: 'added'
 	},
 	{
-		category: 'feeling-machines',
-		date: '2026-03-17',
-		title: 'The Unspeakable Middle',
-		href: 'https://feelingmachines.alicealexandra.com/the-unspeakable-middle',
-		action: 'added'
-	},
-	{
-		category: 'feeling-machines',
-		date: '2026-03-21',
-		title: "What the Headlines Won't Tell You",
-		href: 'https://feelingmachines.alicealexandra.com/what-the-headlines-wont-tell-you',
-		action: 'added'
-	},
-	{
-		category: 'feeling-machines',
-		date: '2026-04-26',
-		title: 'Access Meets Appetite',
-		href: 'https://feelingmachines.alicealexandra.com/access-meets-appetite',
-		action: 'added'
-	},
-	{
 		category: 'projects',
 		date: '2024-09-25',
 		title: 'A home for Birds of Malaiseville',

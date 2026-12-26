@@ -12,7 +12,7 @@ For the other collections, add an entry to `milestones` with the published date 
 
 ### Sources for the historical entries
 
-- [SoundCloud](https://soundcloud.com/tempoimmaterial/tracks) gives each track a publication timestamp. Use its UTC date. [Feeling Machines](https://feelingmachines.alicealexandra.com/rss.xml) lists publication dates and essay links in its feed.
+- [SoundCloud](https://soundcloud.com/tempoimmaterial/tracks) gives each track a publication timestamp. Use its UTC date.
 - The changelog records the Arcade opening on 21 November 2023 and the Jump controls on 11 August 2025. The first four experiments appeared together in [the restored routes](https://github.com/3mdistal/alicealexandra.com/pull/2) on 14 October 2024. Their original release dates are unknown. [Flow](https://github.com/3mdistal/alicealexandra.com/pull/142) has its own merge date.
 - The first successful production deployments recorded for Birds of Malaiseville (1825573283) and Betson (1873533175) date the websites. The Studio card import on 26 December 2025 dates the archive entry for Anthropotpourri.
 
