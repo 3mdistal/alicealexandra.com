@@ -8,6 +8,8 @@ export interface RssFeedItemInput {
 	/** ISO calendar date, e.g. "2026-09-10". Treated as UTC midnight. */
 	publicationDate: string;
 	category?: string;
+	/** Original permalink for posts moved from another feed. */
+	guid?: string;
 }
 
 export interface RssFeedInput {
@@ -86,7 +88,7 @@ function buildItemXml(item: RssFeedItemInput, origin: string): string {
 		'    <item>',
 		`      <title>${escapeXml(item.title)}</title>`,
 		`      <link>${escapeXml(link)}</link>`,
-		`      <guid isPermaLink="true">${escapeXml(link)}</guid>`,
+		`      <guid isPermaLink="true">${escapeXml(item.guid ?? link)}</guid>`,
 		`      <pubDate>${toRfc822(item.publicationDate)}</pubDate>`,
 		categoryXml,
 		`      <description>${escapeXml(item.description)}</description>`,

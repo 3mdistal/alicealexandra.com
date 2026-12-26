@@ -56,9 +56,15 @@
 	onMount(() => {
 		ready = true;
 	});
-	const params = $derived(
-		ready ? (page.shallow?.url ?? page.url).searchParams : new URLSearchParams()
-	);
+	const params = $derived.by(() => {
+		if (!ready) return new URLSearchParams();
+		const query = (page.shallow?.url ?? page.url).searchParams;
+		// Older bookmarks point to the former Studio collection.
+		if (query.get('tab') === 'studio' && query.get('studio') === 'feeling-machines') {
+			return new URLSearchParams({ tab: 'blog', category: 'Tech' });
+		}
+		return query;
+	});
 	const tab = $derived(
 		params.get('tab') === 'about'
 			? 'about'

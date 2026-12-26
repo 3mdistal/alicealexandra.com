@@ -131,6 +131,16 @@ describe('serializeRssFeed', () => {
 		]
 	};
 
+	it('keeps the original feed ID while linking to the new blog post', () => {
+		const guid = 'https://feelingmachines.alicealexandra.com/the-unspeakable-middle';
+		const item = { ...baseFeed.items[0]!, slug: 'the-unspeakable-middle', guid };
+		const xml = serializeRssFeed({ ...baseFeed, items: [item] });
+		expect(xml).toContain('<guid isPermaLink="true">' + guid + '</guid>');
+		expect(xml).toContain(
+			'<link>https://www.alicealexandra.com/blog/the-unspeakable-middle</link>'
+		);
+	});
+
 	it('produces well-formed XML with the required RSS 2.0 elements', () => {
 		const xml = serializeRssFeed(baseFeed);
 		const parsed = new XMLParser({
